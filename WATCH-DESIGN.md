@@ -10,7 +10,7 @@ The duration of the light matters. A request keeps pulsing because someone still
 
 ## Seven reactions
 
-These loops show the approved design. The [firmware in this repository](src/display.h) renders the seven expressions and an amber arc with a count. The full amber ring has been tested on an ESP32 prototype. The remaining ring colors are simulated. [Watch the complete tour](docs/reactions/tour.gif).
+These loops show the approved design. The [firmware in this repository](src/display.h) renders the seven expressions and a full amber ring. The remaining ring colors are simulated. [Watch the complete tour](docs/reactions/tour.gif).
 
 | Preview | What happened | What you see |
 | --- | --- | --- |
@@ -45,9 +45,17 @@ These percentages describe the programmed color values. Perceived brightness dep
 
 Tap the eyes to open the first waiting request or, when the queue is empty, the active list. Swipe up for all agents or left for recent chats. Swipe down when nothing is waiting to preview an expression. Opening a request leaves the decision to a separate, labeled action. A new request leaves the one you are reading in place.
 
-On the **amber prototype**, hold the eyes for one second with an empty queue to compare the three brightness levels. Tap to stop early. A real request interrupts the preview. The preview never creates a chat or sends a Mac action.
+On the dial, hold the eyes for one second with an empty queue to compare the three brightness levels. Tap to stop early. A real request interrupts the preview. The preview never creates a chat or sends a Mac action.
 
 The [offline simulator](simulator/watch.html) uses the firmware’s C++ layout, glyphs and hit testing with sample chats. It has no USB access. The physical dial has a round 240 × 240 display and no Digital Crown, so touch handles navigation and decisions.
+
+## The MacBook face
+
+![Working and waiting states in the MacBook notch preview](docs/mac/notch.png)
+
+The second face sits just below the built-in camera housing. It uses an 88 × 27 point black tab. The eyes convey the same states as the dial, and the amber edge follows the same three brightness levels and 3.8-second rhythm. Each display runs its own animation clock. The faces share activity, so their blinks and pulse peaks can differ.
+
+Click the tab to open the Mac companion. The face keeps following Codex while the paired board is unplugged. Hide it from the menu bar or turn off **Notch eyes** in the app. On a display without a cutout, only the menu bar control appears. Reduce Motion steadies the Mac eyes and holds the amber edge at its peak.
 
 ## Eye movement and attribution
 

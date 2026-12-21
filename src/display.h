@@ -1,6 +1,7 @@
 #pragma once
 #include <TFT_eSPI.h>
 #include "dial.h"
+#include "ring.h"
 #include "glyphs.h"
 
 namespace dial {
@@ -180,6 +181,10 @@ struct Display {
     if(pos>=0)rail(pos,d.n);
   }
   eyes::Animator animator;
+  AttentionRing ring;
+  void previewRing(){
+    if(d.page==Face && !d.waiting)ring.startPreview(now);
+  }
   void attention(){
     auto &a=d.data.rows[d.data.find(d.selected)];
     backButton();
@@ -231,7 +236,8 @@ struct Display {
     if(now-reactionAt>=2400)shown=d.reaction=eyes::Welcome;
     uint32_t elapsed=showingFace?now-lastFrame:0;
     // The live phase survives the 2.4 s demo preview and normal redraws.
-    eyes::Phase phase=d.waiting?eyes::Review:d.connected && shown==eyes::Welcome ? d.data.phase : shown;
+    ring.advance(now,d.waiting,motion);
+    eyes::Phase phase=ring.level?eyes::Review:d.connected && shown==eyes::Welcome ? d.data.phase : shown;
     animator.advance(pressed==Dial::Main?eyes::Curious:phase,now,elapsed>100?100:elapsed,motion);
     showingFace=true;lastFrame=now;
   }
@@ -241,19 +247,12 @@ struct Display {
   }
   void draw(){
     fb.fillSprite(bg);
-    if(d.page!=Face)showingFace=false;
+    if(d.page!=Face){showingFace=false;ring=AttentionRing{};}
     switch(d.page){
       case Face:
-        updateEyes();eyes::paint(fb,animator.current,animator.lid,d.waiting?-17:0);
-        if(d.waiting){
-          const Color amber=rgb(0xffb84c);
-          fb.drawSmoothArc(120,120,108,104,162,198,amber,bg,true);
-          String label=String(d.waiting)+(d.waiting==1?" needs you":" need you");
-          fb.fillSmoothCircle(114-width(label,bodyFont)/2,173,3,amber,bg);
-          text(label,126,173,bodyFont,amber);
-          fb.drawWideLine(110,216,120,211,2,muted,bg);
-          fb.drawWideLine(120,211,130,216,2,muted,bg);
-        }
+        updateEyes();
+        ring.paint(fb);
+        eyes::paint(fb,animator.current,animator.lid);
         break;
       case Request:case Options:attention();break;
       case Receipt:receipt();break;

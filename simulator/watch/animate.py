@@ -76,7 +76,7 @@ for line in Path(".tools/record.jsonl").read_text().splitlines():
         draw.ellipse((xx-r,yy-r,xx+r,yy+r),fill=(255,255,255,90),outline='white',width=2)
     frames.append(frame);times.append(delay)
 palette=Image.new('RGB',(w,h*10))
-for i,f in enumerate([frames[0],frames[25],frames[40]]+[f for f,t in zip(frames,times) if t>1000][:7]):
+for i,f in enumerate([frames[0],frames[25],frames[58]]+[f for f,t in zip(frames,times) if t>1000][:7]):
     palette.paste(f,(0,h*i))
 palette=palette.quantize(256)
 frames=[f.quantize(palette=palette,dither=Image.Dither.NONE) for f in frames]

@@ -16,7 +16,7 @@ function tap(x,y,expected,c){
 }
 hold(1800,'Five agents working');
 ui.input(7);hold(2100,'Timer tests finished');
-ui.input(3);assert.equal(ui.waiting(),1);hold(1800,'Duo needs you');
+ui.input(3);assert.equal(ui.waiting(),1);hold(3800,'Duo needs you');
 tap(120,120,4,'Tap the eyes');
 frame(1850,'One request at a time');
 ui.input(3);assert.equal(ui.waiting(),2);assert.equal(ui.page(),4);
@@ -30,4 +30,4 @@ frame(1500,'Choose what happens next');
 tap(120,143,6,'Save for later');
 frame(1400,'Still in the queue');
 tap(120,182,0,'Back to the eyes');
-assert.equal(ui.waiting(),1);hold(1700,'One request still waiting');
+assert.equal(ui.waiting(),1);hold(3800,'One request still waiting');

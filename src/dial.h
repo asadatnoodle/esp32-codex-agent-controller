@@ -174,7 +174,7 @@ struct Dial {
   Control target(int x,int y)const{
     int dx=x-120,dy=y-120;
     if(dx*dx+dy*dy>layout::touchRadius*layout::touchRadius)return None;
-    if(page==Face)return waiting && y>=197 && dx>=-36 && dx<=36?Switch:Main;
+    if(page==Face)return Main;
     if(page==Receipt)return result!=Sending && layout::proceed.contains(x,y,4,2)?Main:None;
     if(layout::back.contains(x,y,4,4))return Back;
     if(!connected)return None;
@@ -200,7 +200,7 @@ struct Dial {
     Control c=target(x,y);
     if(c==None)return 0;
     if(c==Back){back();return 0;}
-    if(page==Face){if(waiting && c==Main)request(queue[0]);else browse();return 0;}
+    if(page==Face){if(waiting)request(queue[0]);else browse();return 0;}
     if(page==Receipt){int key=nextKey();if(key)request(key);else back();return 0;}
     if(page==Detail){send=HandOff;return selected;}
     if(page==Request || page==Options){

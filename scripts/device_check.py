@@ -22,11 +22,14 @@ def main():
         link.handle = lambda line: None
         link.handshake()
 
-        def check(command, expected):
+        def check(command, expected, verbose=True):
             result = link.command(command, 'DIAL 1 ')
             if expected not in result or 'slot=app1' not in result or 'touch=b5' not in result:
                 raise RuntimeError(f'Expected {expected}, got {result}')
-            print(result, flush=True)
+            if verbose:
+                print(result, flush=True)
+            return {k:int(v) for k,v in (s.split('=',1) for s in result.split() if '=' in s)
+                    if k in ('light','ring','preview','waiting')}
 
         def frame(name):
             if not args.frames:
@@ -50,7 +53,27 @@ def main():
 
         # Controlled fixtures test the hardware UI only. No Mac action handler
         # is installed and injected gestures cannot send decisions or deep links.
+        usb.write(b'OFFLINE\n')
         check('RESET', 'attention=1')
+        # Exercise the same pulse renderer and timing used by the physical hold.
+        check('RING PREVIEW', 'preview=1')
+        peaks = [0, 0, 0]
+        deadline = time.monotonic()+13
+        while time.monotonic() < deadline:
+            time.sleep(.12)
+            sample = check('STATUS', 'screen=home', False)
+            if sample['waiting']:
+                raise RuntimeError('Preview changed the real queue')
+            if sample['preview']:
+                level = sample['ring']-1
+                peaks[level] = max(peaks[level], sample['light'])
+            elif sample['light']==0:
+                break
+        else:
+            raise RuntimeError('Preview did not fade out')
+        if any(abs(x-y)>3 for x,y in zip(peaks,[143,199,255])):
+            raise RuntimeError(f'Unexpected ring peaks {peaks}')
+        print('Amber preview peaks',peaks,'then off',flush=True)
         def fixture(two):
             link.command('BEGIN 3 '+('2' if two else '1'), 'READY')
             if two:
@@ -58,7 +81,13 @@ def main():
             link.command('ROW 41 8\tDesk\tRun command?\tmake test', 'ROW OK 41')
             link.command('COMMIT', 'SYNC 3')
 
+        check('RING PREVIEW', 'preview=1')
         fixture(False)
+        check('STATUS', 'ring=1 light=')
+        check('STATUS', 'preview=0')
+        if args.frames:
+            time.sleep(1.8)
+            frame('ring-one')
         check('GESTURE 120 120 0 0', 'screen=request selected=41')
         fixture(True)
         check('STATUS', 'screen=request selected=41')
@@ -69,6 +98,7 @@ def main():
         check('GESTURE 171 47 0 0', 'screen=request selected=41')
         check('GESTURE 120 120 0 -60', 'screen=request selected=42')
         check('GESTURE 69 47 0 0', 'screen=home')
+        check('STATUS','ring=2 light=')
         usb.write(b'OFFLINE\n')
         check('STATUS','live=0')
         state=desktop.sample(time.time())

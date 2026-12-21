@@ -1,4 +1,5 @@
 #include "../src/dial.h"
+#include "../src/ring.h"
 #include <cassert>
 #include <cstdlib>
 #include <initializer_list>
@@ -54,7 +55,52 @@ static void checkEyes(){
   assert(blinked);
 }
 
+struct RingPixels {
+  uint16_t pixels[240][240]={};
+  void drawPixel(int x,int y,uint16_t c){
+    assert(x>=0 && x<240 && y>=0 && y<240);
+    float r2=(x-119.5f)*(x-119.5f)+(y-119.5f)*(y-119.5f);
+    assert(r2>=105*105 && r2<119*119);
+    pixels[y][x]=c;
+  }
+};
+static void checkRing(){
+  AttentionRing ring;
+  ring.advance(0,0);assert(!ring.brightness);
+  int last=0;
+  for(int n=1;n<=4;n++){
+    uint32_t start=(n-1)*AttentionRing::period;
+    ring.advance(start,n);
+    ring.advance(start+1900,n);
+    int peak=ring.brightness;
+    assert(n<=3?peak>last:peak==last);
+    assert(peak<=255 && ring.started==0);
+    last=peak;
+    RingPixels frame;
+    ring.paint(frame);
+    for(int y=0;y<240;y++)for(int x=0;x<240;x++){
+      uint16_t c=frame.pixels[y][x];
+      assert(c==frame.pixels[x][y] && c==frame.pixels[y][239-x]);
+      float r2=(x-119.5f)*(x-119.5f)+(y-119.5f)*(y-119.5f);
+      if(r2>=116*116 && r2<=117*117)assert(c && (c>>11)>(c&31));
+    }
+    ring.advance(start+3800,n);
+    assert(ring.brightness>0 && ring.brightness<peak);
+  }
+  ring.advance(15200,0);ring.advance(15800,0);assert(!ring.brightness);
+  uint32_t t=0xfffffe00u;
+  ring.startPreview(t);
+  for(int i=0;i<3;i++){
+    ring.advance(t+i*3800,0);assert(ring.preview && ring.level==i+1);
+  }
+  ring.advance(t+11400,0);assert(!ring.preview && !ring.level);
+  ring.startPreview(20000);ring.advance(20000,0);
+  ring.advance(20600,3);assert(!ring.preview && ring.level==3);
+  ring.advance(20700,1,false);assert(ring.brightness==143);
+  ring.advance(21500,1,false);assert(ring.brightness==143);
+}
 int main(){
+  checkRing();
   checkEyes();
   Dial d;
   d.tap(120,120);assert(d.page==Agents && !d.connected && d.n==0);
@@ -69,6 +115,7 @@ int main(){
   assert(first.add(11,Done,"Past","Saved","Finished"));
   d.install(first);
   assert(d.page==Face && d.connected && d.data.active==4 && d.data.waiting==1);
+  assert(d.target(120,215)==Dial::Main);
   d.tap(120,120);assert(d.page==Request && d.selected==7);
   checkControl(d,layout::primary,Dial::Main);
   checkControl(d,layout::more,Dial::More);

@@ -9,7 +9,8 @@ constexpr int backlight=2, touchReset=13, irq=5, touchAddr=0x15;
 Display ui;
 Dial &d=ui.d;
 volatile bool interrupted=false;
-bool pressing=false, ready=false, cancelled=false;
+bool pressing=false, ready=false, cancelled=false, held=false;
+uint32_t pressAt=0;
 int startX,startY,lastX,lastY,chip=-1;
 uint32_t lastSample=0, lastContact=0, lastRelease=0, heartbeat=0, feedbackAt=0;
 String line;
@@ -27,14 +28,18 @@ bool readTouch(uint8_t reg,uint8_t *buf,size_t n){
   return true;
 }
 void status(){
-  Serial.printf("DIAL 1 screen=%s selected=%d touch=%02x slot=%s roster=2 attention=1 live=%d phase=%d active=%d waiting=%d rows=%d total=%d uptime=%lu\n",
+  Serial.printf("DIAL 1 screen=%s selected=%d touch=%02x slot=%s roster=2 attention=1 live=%d phase=%d active=%d waiting=%d rows=%d total=%d ring=%d light=%d preview=%d uptime=%lu\n",
     screens[d.page],d.selected,chip,esp_ota_get_running_partition()->label,d.connected,int(ui.animator.phase),
-    d.data.active,d.data.waiting,d.length(),d.data.count,millis());
+    d.data.active,d.data.waiting,d.length(),d.data.count,ui.ring.level,ui.ring.brightness,int(ui.ring.preview),millis());
 }
 void refresh(){ui.draw();status();}
 void gesture(int x,int y,int dx,int dy,bool physical){
   ui.feedback="";
   ui.pressed=Dial::None;
+  if(ui.ring.preview){
+    ui.ring.preview=false;
+    if(dx*dx+dy*dy<18*18){refresh();return;}
+  }
   if(abs(dy)>=26 && abs(dy)>abs(dx))d.step(dy<0?1:-1);
   else if(dx>=32)d.back();
   else if(dx<=-32 && (d.page==Agents || d.page==Face))d.browse(Dial::Recent);
@@ -54,6 +59,7 @@ void release(){
   pressing=false;
   lastRelease=millis();
   Serial.printf("TOUCH %d %d %d %d\n",startX,startY,lastX-startX,lastY-startY);
+  if(held){refresh();return;}
   gesture(startX,startY,lastX-startX,lastY-startY,true);
 }
 void pollTouch(){
@@ -75,7 +81,7 @@ void pollTouch(){
   if(x<240 && y<240 && (!up || x || y)){
     lastX=x;lastY=y;
     if(!pressing){
-      startX=x;startY=y;pressing=true;cancelled=false;
+      startX=x;startY=y;pressing=true;cancelled=false;held=false;pressAt=now;
       ui.pressed=d.target(x,y);
       if(!up && ui.pressed!=Dial::None)ui.draw();
     } else if(!cancelled && (d.target(x,y)!=ui.pressed ||
@@ -84,11 +90,16 @@ void pollTouch(){
       if(!up && ui.pressed!=Dial::None){ui.pressed=Dial::None;ui.draw();}
     }
   }
+  if(pressing && !held && !cancelled && d.page==Face && !d.waiting &&
+     ui.pressed==Dial::Main && now-pressAt>=1000){
+    held=true;ui.pressed=Dial::None;
+    ui.previewRing();refresh();
+  }
   if(pressing && up)release();
   lastContact=now;
 }
 void offline(){
-  expected=-1;pending.clear();d.disconnect();ui.feedback="";pendingKey=0;
+  expected=-1;pending.clear();d.disconnect();ui.feedback="";pendingKey=0;ui.ring=AttentionRing{};
   if(pressing)cancelled=true;
   ui.draw();
 }
@@ -96,7 +107,8 @@ void serialCommand(const String &s){
   int x,y,dx,dy;
   if(s=="STATUS")status();
   else if(s=="OFFLINE")offline();
-  else if(s=="RESET"){d.browse();d.back();refresh();}
+  else if(s=="RESET"){d.browse();d.back();ui.ring=AttentionRing{};refresh();}
+  else if(s=="RING PREVIEW"){ui.previewRing();refresh();}
   else if(s=="FRAME"){
     Serial.println("RGB565 240 240");
     Serial.write((const uint8_t*)ui.fb.getPointer(),240*240*2);
@@ -119,7 +131,9 @@ void serialCommand(const String &s){
   }else if(s=="COMMIT"){
     if(expected<0 || pending.count!=expected){Serial.println("ERROR");return;}
     // Don't allow a new ordering to redirect an in-flight touch.
-    if(pressing){cancelled=true;ui.pressed=Dial::None;}
+    if(pressing && (d.page!=Face || d.waiting || pending.waiting)){
+      cancelled=true;ui.pressed=Dial::None;
+    }
     int previous=d.selected;
     d.install(pending);expected=-1;pending.clear();heartbeat=millis();
     if(previous!=d.selected)ui.feedback="";

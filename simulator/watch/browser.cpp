@@ -14,7 +14,7 @@ void syncPreview(){
   ui.d.install(preview);
 }
 void init(){
-  ui.d.disconnect();ui.feedback="";
+  ui.d.disconnect();ui.feedback="";ui.ring=AttentionRing{};
   preview.clear();
   preview.add(1,Permission,"Duo","Checkout","Run the checkout tests locally?");
   preview.add(2,Working,"SAEE","Storefront","Building a private store preview");
@@ -37,6 +37,8 @@ void input(int type,int x,int y){
   ui.pressed=Dial::None;
   ui.feedback="";
   Dial &d=ui.d;
+  if(type==8){ui.previewRing();return;}
+  if(ui.ring.preview && type==0){ui.ring.preview=false;return;}
   if(type==0){
     int key=d.tap(x,y);
     if(key && d.send==Dial::HandOff){

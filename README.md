@@ -2,6 +2,24 @@
 
 A round touchscreen for tracking OpenAI Codex agents across projects. The eyes on a Waveshare ESP32-S3 follow activity on your Mac. When an agent needs you, tap the eyes to open its request.
 
+**[Download Agent Controller for Apple silicon](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.1.0-beta.1/Agent-Controller-arm64.dmg)** · [Release notes and checksum](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.1.0-beta.1) · [Setup guide](docs/mac/README.md)
+
+This preview targets macOS 14 or later. It is ad-hoc signed and hasn’t been notarized by Apple. macOS may block a downloaded copy. The [build instructions](docs/mac/README.md#build-from-source) are available if you prefer to compile it locally.
+
+## One agent, two displays
+
+![MacBook notch preview with focused eyes during work and a curved amber edge when a reply is needed](docs/mac/notch.png)
+
+On a MacBook with a camera cutout, a second pair of eyes sits just below the notch. The Mac and the dial follow the same chats. Click the eyes on the Mac to open the companion, or tap the dial for the waiting request. Unplugging the dial leaves the Mac eyes active. The companion looks for the same USB serial number when it returns.
+
+**Getting started**
+
+1. Drag Agent Controller to Applications and open it. Start Codex Desktop and connect one Waveshare ESP32-S3-Touch-LCD-1.28 with a USB data cable.
+2. Choose **Connect existing dial** if it already shows the agent eyes. For a factory board, choose **Check firmware** and review the [compatibility and backup notes](docs/mac/README.md#first-install) before installing.
+3. Choose all projects or a single working folder, then **Connect to Codex**. Choose **Keep in menu bar** to close the window. **Notch eyes** and **Open at login** are separate settings.
+
+![Native Mac app with sample data showing project selection and a connected dial](docs/mac/connect.png)
+
 ## The agent’s design language
 
 The whole dial is the face. The eyes show what the agent is doing. A thin ring at the edge tells you whether to look closer. When a job finishes, the eyes smile and the ring glows light green once. When a chat needs a reply, the eyes stay wide and amber keeps pulsing.
@@ -10,7 +28,7 @@ The whole dial is the face. The eyes show what the agent is doing. A thin ring a
 
 [See each reaction, its timing and how the dial handles several chats](WATCH-DESIGN.md#seven-reactions).
 
-**Preview status.** The firmware in this repository has all seven eye expressions and shows an amber arc and count for waiting chats. The full amber ring has also run on an ESP32 prototype. The other ring colors are design simulations.
+**Preview status.** The bundled firmware uses seven eye expressions and a pulsing amber ring. The Mac echoes the expressions and amber cue. Other ring colors in the tour are design simulations.
 
 ### Amber ring preview
 
@@ -39,9 +57,9 @@ This offline simulator uses sample chats and the firmware's C++ renderer and tou
 
 Swipe down from the eyes when no requests are waiting to preview an expression. The [design guide](WATCH-DESIGN.md) covers the face, circular touch targets and usability checks.
 
-## Live agents over USB
+## Terminal alternative for developers
 
-Use macOS, Codex Desktop, uv and the Waveshare ESP32-S3-Touch-LCD-1.28. For a dial **already running this firmware**, connect the USB cable and run the following from the repo root.
+Quit the menu bar app before running the terminal bridge. Use macOS, Codex Desktop, uv and the Waveshare ESP32-S3-Touch-LCD-1.28. For a dial **already running this firmware**, connect the USB cable and run the following from the repo root.
 
 ```sh
 make setup
@@ -51,7 +69,7 @@ make live
 
 The bridge follows local Desktop chats, subagents and automations. Use `.venv/bin/python scripts/live.py --serial SERIAL_NUMBER` to select one dial. Add `--cwd .` to follow only this folder or `--once` to print counts without opening USB. The bridge retries after USB interruptions. Stop it with Ctrl-C before updating or testing the board.
 
-**New board?** The included updater only works on a board with the expected partition table and an existing app1 installation. Back up your own board first. This repository does not provide a first-install flasher. A standard PlatformIO upload can overwrite the factory demo.
+**New board?** Use the [Mac app’s first-install flow](docs/mac/README.md#first-install). The command-line updater requires an existing app1 installation. A standard PlatformIO upload can overwrite the factory demo.
 
 ### Optional physical approvals
 

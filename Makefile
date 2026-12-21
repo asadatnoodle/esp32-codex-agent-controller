@@ -41,3 +41,10 @@ demo-gif:
 	python3 simulator/watch/build.py
 	node simulator/watch/record.cjs > .tools/record.jsonl
 	python3 simulator/watch/animate.py
+
+.PHONY: mac-app
+mac-app: test
+	uv pip install --python .venv/bin/python pyinstaller==6.16.0
+	bash mac/build-helper.sh
+	bash mac/build-ui.sh
+	bash mac/package.sh

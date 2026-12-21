@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -50,7 +51,7 @@ class ActivityTests(unittest.TestCase):
             home = Path(tmp)
             folder = home / "sessions"
             folder.mkdir()
-            with sqlite3.connect(home/"state_5.sqlite") as db:
+            with closing(sqlite3.connect(home/"state_5.sqlite")) as db, db:
                 db.execute("CREATE TABLE threads(rollout_path, originator, thread_source, archived, updated_at_ms)")
                 for name, kind in (("chat", "user"), ("guard", "guardian_review")):
                     f = folder/(name+".jsonl")
@@ -91,7 +92,7 @@ class RosterTests(unittest.TestCase):
             home=Path(tmp)
             folder=home/"sessions"
             folder.mkdir()
-            with sqlite3.connect(home/"state_5.sqlite") as db:
+            with closing(sqlite3.connect(home/"state_5.sqlite")) as db, db:
                 db.execute("CREATE TABLE projects(id,name)")
                 db.execute("INSERT INTO projects VALUES(1,'Watch')")
                 db.execute("CREATE TABLE threads(rollout_path,originator,thread_source,archived,updated_at_ms,name,agent_nickname,cwd,id,project_id)")
