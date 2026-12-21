@@ -1,0 +1,11 @@
+.venv/
+.tools/
+.pio/
+backups/
+.DS_Store
+__pycache__/
+.env
+.env.*
+*.bin
+*.partial
+secrets.h
