@@ -9,10 +9,13 @@ constexpr int backlight=2, touchReset=13, irq=5, touchAddr=0x15;
 Display ui;
 Dial &d=ui.d;
 volatile bool interrupted=false;
-bool pressing=false, ready=false;
+bool pressing=false, ready=false, cancelled=false;
 int startX,startY,lastX,lastY,chip=-1;
 uint32_t lastSample=0, lastContact=0, lastRelease=0, heartbeat=0, feedbackAt=0;
 String line;
+Roster pending;
+int expected=-1;
+bool overflow=false;
 
 void IRAM_ATTR touched(){interrupted=true;}
 bool readTouch(uint8_t reg,uint8_t *buf,size_t n){
@@ -22,20 +25,21 @@ bool readTouch(uint8_t reg,uint8_t *buf,size_t n){
   return true;
 }
 void status(){
-  Serial.printf("DIAL 1 screen=%s selected=%d pending=%d deferred=%d touch=%02x psram=%u slot=%s mac=%d chats=%d uptime=%lu\n",
-    screens[d.page],d.selected,d.waiting(),d.task().later,chip,ESP.getPsramSize(),
-    esp_ota_get_running_partition()->label,ui.connected,d.chats,millis());
+  Serial.printf("DIAL 1 screen=%s selected=%d touch=%02x slot=%s roster=2 live=%d phase=%d active=%d waiting=%d rows=%d total=%d uptime=%lu\n",
+    screens[d.page],d.selected,chip,esp_ota_get_running_partition()->label,d.connected,int(ui.animator.phase),
+    d.data.active,d.data.waiting,d.length(),d.data.count,millis());
 }
 void refresh(){ui.draw();status();}
 void gesture(int x,int y,int dx,int dy,bool physical){
   ui.feedback="";
+  ui.pressed=Dial::None;
   if(abs(dy)>=26 && abs(dy)>abs(dx))d.step(dy<0?1:-1);
   else if(dx>=32)d.back();
-  else if(dx<=-32 && d.page==Home)d.page=Chats;
-  else if(abs(dx)<18 && abs(dy)<18){
+  else if(dx<=-32 && (d.page==Agents || d.page==Face))d.browse(Dial::Recent);
+  else if((!physical || !cancelled) && dx*dx+dy*dy<18*18 && d.target(x,y)==d.target(x+dx,y+dy)){
     int index=d.tap(x,y);
-    if(index>=0 && physical && ui.connected && !ui.mac[index].id.isEmpty()){
-      Serial.println("OPEN "+ui.mac[index].id);
+    if(index>0 && physical && d.connected){
+      Serial.printf("OPEN %d\n",index);
       ui.feedback="Opening...";feedbackAt=millis();
     }
   }
@@ -53,7 +57,9 @@ void pollTouch(){
   interrupted=false;lastSample=now;
   uint8_t r[6];
   if(!readTouch(1,r,6)) {
-    if(pressing && now-lastContact>160)pressing=false;
+    if(pressing && now-lastContact>160){
+      pressing=false;ui.pressed=Dial::None;ui.draw();
+    }
     return;
   }
   int x=((r[2]&15)<<8)|r[3], y=((r[4]&15)<<8)|r[5];
@@ -63,36 +69,63 @@ void pollTouch(){
   if(!pressing && now-lastRelease<140)return;
   if(x<240 && y<240 && (!up || x || y)){
     lastX=x;lastY=y;
-    if(!pressing){startX=x;startY=y;pressing=true;}
+    if(!pressing){
+      startX=x;startY=y;pressing=true;cancelled=false;
+      ui.pressed=d.target(x,y);
+      if(!up && ui.pressed!=Dial::None)ui.draw();
+    } else if(!cancelled && (d.target(x,y)!=ui.pressed ||
+              (x-startX)*(x-startX)+(y-startY)*(y-startY)>=18*18)){
+      cancelled=true;
+      if(!up && ui.pressed!=Dial::None){ui.pressed=Dial::None;ui.draw();}
+    }
   }
   if(pressing && up)release();
   lastContact=now;
 }
+void offline(){
+  expected=-1;pending.clear();d.disconnect();ui.feedback="";
+  if(pressing)cancelled=true;
+  ui.draw();
+}
 void serialCommand(const String &s){
   int x,y,dx,dy;
   if(s=="STATUS")status();
-  else if(s=="RESET"){d.resetDemo();refresh();}
-  else if(s=="NEW"){d.arrive();refresh();}
+  else if(s=="OFFLINE")offline();
+  else if(s=="RESET"){d.back();d.back();refresh();}
   else if(s=="FRAME"){
     Serial.println("RGB565 240 240");
     Serial.write((const uint8_t*)ui.fb.getPointer(),240*240*2);
     Serial.println();
-  } else if(sscanf(s.c_str(),"GESTURE %d %d %d %d",&x,&y,&dx,&dy)==4){
+  }else if(sscanf(s.c_str(),"GESTURE %d %d %d %d",&x,&y,&dx,&dy)==4){
     gesture(x,y,dx,dy,false);
-  } else if(s=="HELLO"){
-    d.chats=0;d.chat=0;
-    if(d.page==Chat)d.page=Chats;
-    heartbeat=millis();ui.connected=true;
-    Serial.println("DIAL READY");
-  } else if(s.startsWith("ITEM ") && d.chats<maxChats){
-    int a=s.indexOf('\t',5),b=s.indexOf('\t',a+1);
-    if(a>5 && b>a && b<int(s.length())-1)
-      ui.mac[d.chats++]={s.substring(5,a),s.substring(a+1,b),s.substring(b+1)};
-  } else if(s=="END"){heartbeat=millis();refresh();}
-  else if(s=="PING"){heartbeat=millis();Serial.println(ui.connected?"PONG":"HELLO?");}
-  else if(s=="OPENED" || s=="FAILED"){
+  }else if(s.startsWith("BEGIN ")){
+    pending.clear();expected=-1;
+    if(sscanf(s.c_str(),"BEGIN %d %d",&x,&y)==2 && x>=0 && x<eyes::Count && y>=0 && y<=capacity){
+      pending.phase=eyes::Phase(x);expected=y;
+      Serial.println("READY");
+    }else Serial.println("ERROR");
+  }else if(s.startsWith("ROW ")){
+    int a=s.indexOf('\t'),b=s.indexOf('\t',a+1),c=s.indexOf('\t',b+1);
+    if(a>4 && b>a && c>b && pending.count<expected &&
+       sscanf(s.c_str(),"ROW %d %d",&x,&y)==2 &&
+       pending.add(x,y,s.substring(a+1,b).c_str(),s.substring(b+1,c).c_str(),s.substring(c+1).c_str())){
+      Serial.printf("ROW OK %d\n",x);
+    }else{expected=-1;Serial.println("ERROR");}
+  }else if(s=="COMMIT"){
+    if(expected<0 || pending.count!=expected){Serial.println("ERROR");return;}
+    // Don't allow a new ordering to redirect an in-flight touch.
+    if(pressing && d.page!=Face)cancelled=true;
+    int previous=d.selected;
+    d.install(pending);expected=-1;pending.clear();heartbeat=millis();
+    if(previous!=d.selected)ui.feedback="";
+    ui.draw();
+    Serial.printf("SYNC %d %d %d %d\n",d.data.phase,d.data.active,d.data.waiting,d.data.count);
+  }else if(s=="BEAT"){
+    if(d.connected){heartbeat=millis();Serial.println("ALIVE");}
+    else Serial.println("RESYNC");
+  }else if(s=="OPENED" || s=="FAILED"){
     ui.feedback=s=="OPENED"?"Sent to Mac":"Try again";feedbackAt=millis();
-    if(d.page==Chat)refresh();
+    if(d.page==Detail)ui.draw();
   }
 }
 }
@@ -117,27 +150,13 @@ void loop(){
   pollTouch();
   while(Serial.available()){
     char c=Serial.read();
-    if(c=='\n'){serialCommand(line);line="";}
-    else if(c!='\r' && line.length()<190)line+=c;
+    if(c=='\n'){if(!overflow)serialCommand(line);else Serial.println("ERROR");line="";overflow=false;}
+    else if(c!='\r'){if(line.length()<238)line+=c;else overflow=true;}
   }
-  static bool down=false;
-  static uint32_t since=0;
-  if(!digitalRead(0)){
-    if(!down){down=true;since=millis();}
-  }else if(down){
-    down=false;
-    if(millis()-since>1000)d.resetDemo();
-    else if(millis()-since>30)d.arrive();
-    refresh();
-  }
-  if(ui.connected && millis()-heartbeat>12000){
-    ui.connected=false;
-    for(auto &entry:ui.mac)entry=MacChat{};
-    d.chats=0;d.chat=0;if(d.page==Chat)d.page=Chats;
-    refresh();
-  }
+  if(d.connected && millis()-heartbeat>8000)offline();
   if(ui.feedback.length() && millis()-feedbackAt>2200){
-    ui.feedback="";if(d.page==Chat)refresh();
+    ui.feedback="";if(d.page==Detail)ui.draw();
   }
+  ui.tick(millis());
   delay(2);
 }

@@ -8,22 +8,14 @@ using Color = uint16_t;
 constexpr Color rgb(unsigned c) {
   return ((c>>8)&0xf800)|((c>>5)&0x7e0)|((c>>3)&0x1f);
 }
-constexpr Color bg=rgb(0x080a0d), white=rgb(0xf7f9fc), muted=rgb(0xb7bfca),
-    panel=rgb(0x22262e), gold=rgb(0xffca78), red=rgb(0xff8a7f),
-    blue=rgb(0x82c2ff), green=rgb(0x75e6b4);
-Color tone(const Task &t) {
-  const Color colors[]={blue,gold,red,green,muted};
-  return t.later?gold:colors[t.state];
-}
-String countText(int n) { return String(n)+(n==1?" needs you":" need you"); }
-struct MacChat { String id, project, name; };
+constexpr Color bg=rgb(0x000000), white=rgb(0xf7f9fc), muted=rgb(0xb7bfca),
+    panel=rgb(0x222225), gold=rgb(0xffca78), red=rgb(0xff8a7f),
+    blue=rgb(0x73c7ff), green=rgb(0x75e6b4);
 struct Display {
   TFT_eSPI lcd;
   TFT_eSprite fb{&lcd};
   Dial d;
-  MacChat mac[maxChats];
   String feedback;
-  bool connected=false;
   bool begin() {
     lcd.init(); lcd.setRotation(0); lcd.fillScreen(bg);
     fb.setColorDepth(16);
@@ -53,8 +45,8 @@ struct Display {
       x+=g.advance;
     }
   }
-  void wrap(String s,int cy,const Font &font,int maxW,int lines=2) {
-    String rows[3];int n=0;
+  void wrap(String s,int cy,const Font &font,int maxW,int lines=2,int spacing=20) {
+    String rows[5];int n=0;
     while(n<lines && s.length()) {
       int p=s.length();
       if(n!=lines-1) {
@@ -67,142 +59,151 @@ struct Display {
       rows[n++]=s.substring(0,p);
       s.remove(0,p);s.trim();
     }
-    for(int i=0;i<n;i++)text(rows[i],120,cy+20*i-(n-1)*10,font,white,bg,maxW);
+    for(int i=0;i<n;i++)text(rows[i],120,cy+spacing*i-(n-1)*spacing/2,font,white,bg,maxW);
   }
-  void rect(int x,int y,int w,int h,Color fill,int r=18){
-    fb.fillSmoothRoundRect(x,y,w,h,r,fill,bg);
+  Dial::Control pressed=Dial::None;
+  // The screen is circular. Keep the entire active part of each control inside its chord.
+  Color surface(Color normal,Dial::Control c){
+    return pressed==c ? fb.alphaBlend(65,white,normal) : normal;
   }
-  void button(String s,int x,int y,int w,Color fill,Color ink=white,int h=41) {
-    rect(x-w/2,y-h/2,w,h,fill,h/2-1);
-    text(s,x,y,smallFont,ink,fill,w-9);
+  void pill(const layout::Frame &f,Color fill){
+    fb.fillSmoothRoundRect(f.x-f.w/2,f.y-f.h/2,f.w,f.h,f.h/2-1,fill,bg);
   }
-  void pair(String a,String b,Color accent) {
-    button(a,71,163,84,panel);button(b,169,163,98,accent,bg);
+  void button(String s,const layout::Frame &f,Color color,Color ink,Dial::Control control) {
+    Color fill=surface(color,control);
+    pill(f,fill);
+    const Font &font=width(s,bodyFont)<=f.w-14?bodyFont:smallFont;
+    text(s,f.x,f.y,font,ink,fill,f.w-10);
   }
-  void heading(String s,bool down=false){
-    int w=width(fit(s,bodyFont,116),bodyFont);
-    int x=down?120+w/2+6:120-w/2-8;
-    if(down){
-      fb.drawWideLine(x-4,28,x,32,1.8,muted,bg);fb.drawWideLine(x,32,x+4,28,1.8,muted,bg);
-    }else{
-      fb.drawWideLine(x+2,25,x-3,30,1.8,muted,bg);fb.drawWideLine(x-3,30,x+2,35,1.8,muted,bg);
-    }
-    text(s,down?113:126,30,bodyFont,white,bg,116);
+  void chevron(int x,int y,int dir,Color ink,Color fill,int length=5) {
+    fb.drawWideLine(x-dir*length/2,y-length,x+dir*length/2,y,2.2,ink,fill);
+    fb.drawWideLine(x+dir*length/2,y,x-dir*length/2,y+length,2.2,ink,fill);
   }
-  void footer(){
-    int n=d.waiting();
-    text(n?countText(n):"Home",120,207,smallFont,n?gold:muted);
+  void backButton(){
+    const auto &f=layout::back;
+    Color fill=surface(panel,Dial::Back);
+    fb.fillSmoothCircle(f.x,f.y,f.w/2,fill,bg);
+    chevron(f.x-1,f.y,-1,white,fill,7);
   }
-  void card(String title,String subtitle,Color color,bool reverse=false){
-    rect(19,89,202,61,panel);
-    text(title,120,reverse?130:108,width(title,boldFont)>187?bodyFont:boldFont,white,panel,185);
-    text(subtitle,120,reverse?105:132,smallFont,color,panel,181);
+  void heading(String title,bool change=false){
+    backButton();
+    const auto &f=layout::project;
+    if(change) {
+      Color fill=surface(rgb(0x152b40),Dial::Switch);
+      pill(f,fill);
+      text(title,f.x-8,f.y,width(title,bodyFont)<=65?bodyFont:smallFont,blue,fill,67);
+      fb.drawWideLine(f.x+25,f.y-2,f.x+29,f.y+2,2,blue,fill);
+      fb.drawWideLine(f.x+29,f.y+2,f.x+33,f.y-2,2,blue,fill);
+    } else text(title,f.x,f.y,boldFont,white,bg,100);
   }
-  void home(){
-    text(connected?"Mac chats  >":"Mac offline  >",120,29,smallFont,connected?blue:muted);
-    int first=d.next();
-    text(first<0?"All clear":countText(d.waiting()),120,62,largeFont);
-    if(first>=0) {
-      Task &t=d.tasks[first];
-      String status=t.later?"Later":t.state==Blocked?"Blocked":"Needs input";
-      card(t.name,String(projects[t.project])+" / "+status,tone(t),true);
-    } else card("Browse agents","No requests",green,true);
-    button(first>=0?"Inbox":"Replay",78,175,74,panel);
-    button("Agents",162,175,81,white,bg);
-    text("DEMO",120,213,smallFont,muted);
+  void rail(int pos,int count,int visible=1){
+    if(count<=visible)return;
+    int extent=visible==1?42:53;
+    int span=max(8,extent*visible/count);
+    int start=270-extent/2;
+    int a=start+pos*(extent-span)/(count-visible);
+    fb.drawSmoothArc(120,120,116,114,start,start+extent,rgb(0x39393e),bg,true);
+    fb.drawSmoothArc(120,120,116,114,a,a+span,white,bg,true);
   }
-  void rail(int i,int n,Color color) {
-    for(int j=0;j<n;j++) {
-      float a=(j-(n-1)/2.f)*min(0.159f,1.25f/n);
-      int x=120+112*cosf(a),y=120+112*sinf(a);
-      if(i==j) fb.drawWideLine(x,y-3,x,y+3,3.5,color,bg);
-      else fb.fillCircle(x,y,2,rgb(0x646d7a));
-    }
+  Color accent(int status){
+    const Color colors[]={muted,blue,blue,gold,red,green,muted,red};
+    return colors[status];
   }
   void picker(){
-    bool queue=d.page==Inbox, projectsPage=d.page==Projects, chats=d.page==Chats;
-    heading(chats?"Mac chats":projectsPage?"Projects":queue?"Inbox":projects[d.project],d.page==Agents);
-    if(chats && !d.chats) {
-      text(connected?"No chats":"Mac offline",120,99,boldFont);
-      text(connected?"Waiting for chats":"Run make bridge",120,128,bodyFont,muted);
-      text("Home",120,207,smallFont);return;
+    if(!d.connected){
+      heading("Codex");text("Mac offline",120,103,boldFont);
+      wrap("Connect USB and start the Mac bridge.",150,bodyFont,174,3);return;
     }
-    int ids[taskCount],i=0,n;
-    if(chats) {n=d.chats;i=d.chat;}
-    else if(projectsPage){n=3;i=d.project;}
-    else {n=d.list(ids,queue);while(i<n && ids[i]!=d.selected)i++;}
-    if(!n || i>=n){d.page=Home;home();return;}
-    for(int k=-1;k<=1;k++){
-      if(k && (n==1 || (n==2 && (i+k<0 || i+k>1))))continue;
-      int j=(i+k+n)%n;
-      String title,sub;
-      Color color=blue;
-      if(chats) {
-        title=mac[j].name;sub=mac[j].project;
-      } else if(projectsPage) {
-        title=projects[j];int count=0,needs=0;
-        for(auto &a:d.tasks) if(a.project==j){count++;if(a.needs())needs++;}
-        sub=String(count)+" agents";
-        if(needs){sub+=" / "+countText(needs);color=gold;}
-      } else {
-        Task &t=d.tasks[ids[j]];
-        title=t.name;color=tone(t);
-        sub=queue?String(projects[t.project])+(t.later?" / Later":t.state==Blocked?" / Blocked":" / Input"):String(t.later?"Deferred":t.status);
-      }
-      if(!k) {card(title,sub,color);rail(i,n,color);}
-      else {
-        int y=120+k*53;
-        title=fit(title,smallFont,160);
-        fb.fillSmoothCircle(113-width(title,smallFont)/2,y,3,color,bg);
-        text(title,126,y,smallFont,muted);
+    bool filters=d.page==Filters;
+    if(filters)heading("Show");
+    else {
+      String title=String(d.data.active)+" active";
+      if(d.filter==Dial::Attention)title="Waiting";
+      if(d.filter==Dial::Recent)title="Recent";
+      if(d.filter==Dial::Project)title=d.project;
+      heading(title,true);
+      if(!d.n){
+        text(d.filter==Dial::Recent?"No recent chats":d.filter==Dial::Attention?"All clear":"No active agents",120,100,boldFont);
+        button(d.filter==Dial::All?"Recent chats":"All agents",layout::action,panel,white,Dial::Main);
+        return;
       }
     }
-    if(chats) text(String(i+1)+" of "+n,120,208,smallFont,blue);
-    else if(queue||projectsPage)text(queue?"All agents":"Home",120,208,smallFont,muted);
-    else footer();
+    for(int k=0;k<3 && d.position()+k<d.length();k++){
+      int i=d.position()+k;
+      const auto &r=layout::rows[k];
+      Color ink=blue,base=panel;
+      String name,sub;
+      if(filters){
+        if(i==0){name="All agents";sub=String(d.data.active)+" active";}
+        if(i==1){name="Needs you";sub=String(d.data.waiting)+" waiting";ink=gold;}
+        if(i==2){name="Recent";sub="Past chats";ink=muted;}
+        if(i>=3){
+          const char *project=d.data.rows[d.projects[i-3]].project;
+          name=project;int count=0,needs=0;
+          for(int j=0;j<d.data.count;j++){
+            const auto &a=d.data.rows[j];
+            if(a.active() && same(a.project,project)){count++;needs+=a.status==Waiting;}
+          }
+          sub=String(count)+" active";
+          if(needs){sub+=" / "+String(needs)+" waiting";ink=gold;}
+        }
+      }else{
+        auto &a=d.data.rows[d.ids[i]];
+        ink=accent(a.status);name=a.title;
+        String state=labels[a.status];
+        int available=r.w-26-width(state,smallFont)-width(" / ",smallFont);
+        sub=available>=38?fit(a.project,smallFont,available)+" / "+state:state;
+        if(a.status==Waiting || a.status==Blocked)base=fb.alphaBlend(34,ink,panel);
+      }
+      Color fill=surface(base,Dial::Control(Dial::Row1+k));
+      pill(r,fill);
+      text(name,120,r.y-9,bodyFont,white,fill,r.w-24);
+      text(sub,120,r.y+10,smallFont,ink,fill,r.w-24);
+    }
+    rail(d.position(),d.length(),3);
+    if(!filters && d.n==1){
+      auto &a=d.data.rows[d.ids[0]];
+      wrap(a.activity,161,smallFont,158,4,17);
+    }
   }
-  void request(){
-    Task &a=d.task();
-    heading(projects[d.project]);
-    text(a.name,120,73,boldFont);
-    wrap(a.needs()?a.question:a.status,110,bodyFont,208);
-    if(a.needs())pair("More",a.action,tone(a));
-    else button(a.state==Done?"Mark read":"Back",120,163,126,white,bg);
-    footer();
+  void detail(){
+    int idx=d.data.find(d.selected);
+    if(idx<0){d.back();picker();return;}
+    auto &a=d.data.rows[idx];
+    backButton();
+    text(labels[a.status],140,47,bodyFont,accent(a.status),bg,98);
+    text(a.project,120,76,smallFont,blue,bg,170);
+    text(a.title,120,96,bodyFont,white,bg,199);
+    wrap(a.activity,132,smallFont,192,3,17);
+    button(feedback.length()?feedback:"Open on Mac",layout::open,blue,bg,Dial::Main);
+    int pos=d.index();
+    if(pos>=0)rail(pos,d.n);
   }
-  void more(){
-    heading(projects[d.project]);
-    text(d.task().name,120,56,bodyFont);
-    button("Later",120,89,165,panel,white,37);
-    button("Open on Mac",120,131,165,panel,white,37);
-    button(d.selected==5?"Pause on lock":d.task().state==Blocked?"Skip retry":"Deny",120,173,141,panel,red,37);
-    text("DEMO",120,211,smallFont,muted);
+  eyes::Animator animator;
+  uint32_t now=0,lastFrame=0,reactionAt=0;
+  bool showingFace=false,motion=true;
+  eyes::Phase shown=eyes::Welcome;
+  void updateEyes(){
+    if(!showingFace || d.reaction!=shown){
+      reactionAt=now;shown=d.reaction;
+    }
+    if(now-reactionAt>=2400)shown=d.reaction=eyes::Welcome;
+    uint32_t elapsed=showingFace?now-lastFrame:0;
+    // The live phase survives the 2.4 s demo preview and normal redraws.
+    eyes::Phase phase=d.connected && shown==eyes::Welcome ? d.data.phase : shown;
+    animator.advance(pressed==Dial::Main?eyes::Curious:phase,now,elapsed>100?100:elapsed,motion);
+    showingFace=true;lastFrame=now;
   }
-  void receipt(){
-    Task &t=d.task();Color c=t.later?gold:t.state==Idle?muted:green;
-    text(d.receipt,120,45,bodyFont,c,bg,174);
-    text(t.name,120,88,boldFont);
-    text(projects[t.project],120,116,bodyFont,muted);
-    int next=d.next();
-    if(next>=0)pair("Agents",d.tasks[next].later?"Deferred":"Next",white);
-    else button("All agents",120,163,134,white,bg);
-    footer();
-  }
-  void chat(){
-    heading("Mac chats");
-    text(mac[d.chat].project,120,62,smallFont,blue,bg,178);
-    wrap(mac[d.chat].name,103,bodyFont,205,3);
-    button(feedback.length()?feedback:"Open on Mac",120,164,148,blue,bg);
-    text("Home",120,210,smallFont,muted);
+  void tick(uint32_t ms){
+    now=ms;
+    if(d.page==Face && now-lastFrame>=34)draw();
   }
   void draw(){
     fb.fillSprite(bg);
+    if(d.page!=Face)showingFace=false;
     switch(d.page){
-      case Home:home();break;
-      case Request:request();break;
-      case More:more();break;
-      case Receipt:receipt();break;
-      case Chat:chat();break;
+      case Face:updateEyes();eyes::paint(fb,animator.current,animator.lid);break;
+      case Detail:detail();break;
       default:picker();
     }
     fb.pushSprite(0,0);

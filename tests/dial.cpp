@@ -1,42 +1,101 @@
 #include "../src/dial.h"
 #include <cassert>
+#include <cstdlib>
+#include <initializer_list>
 using namespace dial;
 
-int main() {
+using layout::Frame;
+
+// Check the outermost point of the rounded corner, not the bounding box.
+// Circle buttons use the full radius. TFT pills use a 1 px smaller radius.
+static void checkControl(const Dial &d,Frame f,Dial::Control code) {
+  const int r=f.h/2-(f.w==f.h?0:1);
+  const int dx=std::abs(f.x-layout::center)+f.w/2-r;
+  const int dy=std::abs(f.y-layout::center)+f.h/2-r;
+  const int limit=layout::safeRadius-r;
+  assert(dx*dx+dy*dy<=limit*limit);
+  // Every painted point must reach the intended action, even next to a neighbor.
+  for(int y=f.y-f.h/2;y<f.y+f.h/2;++y)for(int x=f.x-f.w/2;x<f.x+f.w/2;++x){
+    int ax=std::abs(2*(x-f.x)+1)-(f.w-2*r);
+    int ay=std::abs(2*(y-f.y)+1)-(f.h-2*r);
+    if(ax<0)ax=0;
+    if(ay<0)ay=0;
+    if(ax*ax+ay*ay<=4*r*r)assert(d.target(x,y)==code);
+  }
+}
+
+struct EyePixels {
+  int count=0;
+  uint16_t alphaBlend(int a,uint16_t,uint16_t){return a;}
+  void drawPixel(int x,int y,uint16_t){
+    assert((x-120)*(x-120)+(y-120)*(y-120)<120*120);
+    ++count;
+  }
+};
+
+static void checkEyes(){
+  eyes::Animator a;
+  bool blinked=false;
+  uint32_t now=0;
+  for(int i=0;i<eyes::Count;i++){
+    auto phase=eyes::Phase(i);
+    for(int f=0;f<75;f++){
+      now+=34;
+      a.advance(phase,now,34);
+      EyePixels fb;
+      eyes::paint(fb,a.current,a.lid);
+      assert(fb.count>0);
+      if(phase==eyes::Welcome && a.lid<.3f)blinked=true;
+      if(phase==eyes::Review || phase==eyes::Concerned || phase==eyes::Rest){
+        assert(a.lid==1 && a.current.yaw==eyes::poses[i].yaw);
+      }
+    }
+  }
+  assert(blinked);
+}
+
+int main(){
+  checkEyes();
   Dial d;
-  assert(d.page==Home && d.next()==2 && d.waiting()==3);
-  d.tap(165,175);
-  assert(d.page==Agents && d.selected==1);
-  d.tap(120,115);
-  d.arrive();
-  assert(d.page==Request && d.selected==1 && d.waiting()==4);
-  d.tap(120,164);
-  assert(d.page==Request); // gap between actions
-  d.tap(167,164);
-  assert(d.page==Receipt && d.tasks[1].state==Working && d.waiting()==3);
-  d.tap(167,164);
-  assert(d.page==Request && d.selected==2);
-  d.tap(67,164);
-  d.tap(118,90);
-  assert(d.page==Receipt && d.waiting()==3 && d.next()==5);
-  d.tap(167,164);d.tap(67,164);d.tap(114,172);
-  assert(d.tasks[5].state==Working && d.waiting()==2);
-  d.tap(167,164);d.tap(67,164);d.tap(114,172);
-  assert(d.tasks[3].state==Idle && d.waiting()==1);
-  d.tap(167,164);
-  assert(d.page==Inbox && d.selected==2);
-  d.tap(123,122);d.tap(164,165);
-  assert(d.waiting()==0 && d.tasks[2].state==Working);
-  d.tap(120,208);d.tap(80,174);
-  assert(d.waiting()==3 && d.page==Home);
-  d.tap(164,176);d.step(-1);d.tap(120,31);d.step(1);
-  assert(d.page==Projects && d.project==1);
-  d.step(-1);d.tap(120,120);
-  assert(d.page==Agents && d.selected==0);
-  d.back();d.tap(120,120);d.tap(70,166);d.tap(120,134);
-  assert(d.tasks[2].later && d.waiting()==3);
-  d.chats=2;d.page=Home;d.tap(100,27);d.step(1);
-  assert(d.page==Chats && d.chat==1);
-  d.tap(100,120);
-  assert(d.page==Chat && d.tap(120,166)==1);
+  d.tap(120,120);assert(d.page==Agents && !d.connected && d.n==0);
+  assert(d.target(120,93)==Dial::None);
+  d.back();assert(d.page==Face);
+  Roster first;
+  assert(first.add(7,Waiting,"Kitchen","Cart","Reply needed"));
+  assert(!first.add(7,Waiting,"Kitchen","Duplicate","Ignored"));
+  assert(first.add(8,Working,"Kitchen","Stock","Syncing"));
+  assert(first.add(9,Thinking,"Desk","Plan","Reading"));
+  assert(first.add(10,Working,"Garage","Test","Running"));
+  assert(first.add(11,Done,"Past","Saved","Finished"));
+  d.install(first);
+  assert(d.page==Face && d.connected && d.data.active==4 && d.data.waiting==1);
+  d.tap(120,120);assert(d.page==Agents && d.n==4);
+  checkControl(d,layout::back,Dial::Back);
+  checkControl(d,layout::project,Dial::Switch);
+  for(int k=0;k<3;k++)checkControl(d,layout::rows[k],Dial::Control(Dial::Row1+k));
+  for(int y:{69,118,168})assert(d.target(120,y)==Dial::None);
+  assert(!d.step(-1) && d.step(1) && !d.step(1));
+  d.tap(120,93);assert(d.selected==8 && d.page==Detail);
+  checkControl(d,layout::open,Dial::Main);
+  assert(!d.tap(120,131));
+  Roster next;
+  assert(next.add(9,Waiting,"Desk","Plan","Confirm"));
+  assert(next.add(8,Thinking,"Kitchen","Stock","Reading"));
+  d.install(next);assert(d.selected==8 && d.tap(120,186)==8);
+  assert(d.step(-1) && d.selected==9);
+  d.install(first);assert(d.selected==9);
+  d.back();d.tap(142,47);assert(d.page==Filters);
+  d.tap(120,143);assert(d.filter==Dial::Attention && d.n==1 && d.data.rows[d.ids[0]].key==7);
+  d.tap(142,47);assert(d.step(1));
+  d.tap(120,193);assert(d.filter==Dial::Project && d.n==2);
+  d.tap(120,93);assert(d.selected==7);
+  d.install(next);assert(d.page==Agents && d.n==1 && d.selected==0);
+  d.install(first);d.tap(142,47);d.tap(120,193);assert(d.filter==Dial::Recent && d.n==1);
+  d.tap(120,93);assert(d.tap(120,186)==11);
+  d.disconnect();assert(!d.connected && d.data.count==0 && d.page==Face && !d.selected);
+  assert(!d.data.rows[0].key && !d.data.rows[0].title[0]);
+  d.install(Roster{});d.step(1);checkControl(d,layout::action,Dial::Main);
+  d.back();for(int i=1;i<=eyes::Count;i++){
+    assert(d.step(-1) && d.page==Face && d.reaction==i%eyes::Count);
+  }
 }

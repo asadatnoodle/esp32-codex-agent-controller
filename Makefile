@@ -17,7 +17,9 @@ ports:
 check-backup:
 	cd backups/2026-12-21 && shasum -a 256 -c SHA256SUMS
 
-.PHONY: bridge test device-check update
+.PHONY: live bridge test device-check update
+live:
+	.venv/bin/python scripts/live.py
 bridge:
 	.venv/bin/python scripts/bridge.py
 

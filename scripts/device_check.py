@@ -1,63 +1,69 @@
-"""Exercise the running dial over USB. Resets only the volatile sample scenario."""
+"""Verify the live agent browser on USB without dispatching any Mac actions."""
 import argparse
-import time
+import os
 from pathlib import Path
+import time
+
 import serial
+
+from live import Desktop, Link
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('port')
-    parser.add_argument('--frames', action='store_true')
+    parser.add_argument('--frames', action='store_true', help='Save private display frames under .tools')
     args = parser.parse_args()
-    s = serial.Serial(port=None, baudrate=115200, timeout=2, exclusive=True)
-    s.dtr = s.rts = False
-    s.port = args.port
-    s.open()
-    time.sleep(1.3)
-    s.reset_input_buffer()
+    desktop = Desktop(Path(os.environ.get("CODEX_HOME") or Path.home()/".codex"))
+    with serial.Serial(args.port, 115200, timeout=.15, write_timeout=1, exclusive=True) as usb:
+        time.sleep(1.4)
+        usb.reset_input_buffer()
+        link = Link(usb)
+        link.handle = lambda line: None
+        link.handshake()
 
-    def check(command, expected):
-        s.write((command+'\n').encode())
-        line = s.readline().decode('ascii', 'replace').strip()
-        print(line, flush=True)
-        if not line.startswith('DIAL 1 ') or expected not in line or 'slot=app1' not in line:
-            raise RuntimeError('Expected '+expected)
-        return line
+        def check(command, expected):
+            result = link.command(command, 'DIAL 1 ')
+            if expected not in result or 'slot=app1' not in result or 'touch=b5' not in result:
+                raise RuntimeError(f'Expected {expected}, got {result}')
+            print(result, flush=True)
 
-    def frame(name):
-        if not args.frames:
-            return
-        s.write(b'FRAME\n')
-        if s.readline().strip() != b'RGB565 240 240':
-            raise RuntimeError('Missing frame header')
-        s.timeout = 18
-        pixels = s.read(240*240*2)
-        s.timeout = 2
-        if len(pixels) != 115200 or s.readline().strip():
-            raise RuntimeError('Incomplete frame')
-        Path('.tools').mkdir(exist_ok=True)
-        Path('.tools', name+'.rgb565').write_bytes(pixels)
+        def frame(name):
+            if not args.frames:
+                return
+            usb.timeout=3
+            usb.write(b'FRAME\n')
+            header=usb.readline().strip()
+            if header != b'RGB565 240 240':
+                raise RuntimeError('Missing frame header: '+repr(header[:36]))
+            # This read takes ten seconds. Queue a heartbeat behind the frame.
+            usb.write(b'BEAT\n')
+            usb.timeout=18
+            pixels=usb.read(115200)
+            if len(pixels)!=115200 or usb.readline().strip():
+                raise RuntimeError('Incomplete display capture')
+            reply=usb.readline().strip()
+            usb.timeout=.15
+            Path('.tools').mkdir(exist_ok=True)
+            Path('.tools', name+'.rgb565').write_bytes(pixels)
+            if reply!=b'ALIVE':raise RuntimeError('Missed capture heartbeat: '+repr(reply[:36]))
 
-    check('STATUS', 'touch=b5')
-    check('RESET', 'screen=home')
-    frame('home')
-    check('GESTURE 165 175 0 0','screen=agents')
-    frame('agents')
-    check('GESTURE 120 120 0 -60','screen=agents selected=2')
-    check('GESTURE 120 120 0 60','screen=agents selected=1')
-    check('GESTURE 120 120 0 0','screen=request selected=1')
-    frame('request')
-    check('NEW','screen=request selected=1 pending=4')
-    check('GESTURE 70 164 0 0','screen=more')
-    check('GESTURE 120 30 0 0','screen=request')
-    check('GESTURE 165 164 0 0','screen=receipt selected=1 pending=3')
-    check('GESTURE 165 164 0 0','screen=request selected=2')
-    check('GESTURE 70 164 0 0','screen=more')
-    check('GESTURE 120 90 0 0','screen=receipt selected=2 pending=3 deferred=1')
-    check('GESTURE 165 164 0 0','screen=request selected=5')
-    check('RESET','screen=home selected=1 pending=3')
-    s.close()
+        check('RESET', 'screen=home')
+        state=desktop.sample(time.time())
+        link.sync(state,desktop.agents)
+        check('GESTURE 120 120 0 0', 'screen=agents')
+        frame('live-agents')
+        if state[1]:
+            check('GESTURE 120 93 0 0', 'screen=detail')
+            frame('live-detail')
+            check('GESTURE 69 47 0 0', 'screen=agents')
+        check('GESTURE 142 47 0 0','screen=filters')
+        check('GESTURE 120 143 0 0',f'rows={state[2]} ')
+        check('GESTURE 142 47 0 0','screen=filters')
+        check('GESTURE 120 193 0 0','screen=agents')
+        check('GESTURE 69 47 0 0','screen=home')
+        usb.write(b'OFFLINE\n')
+        check('STATUS','live=0')
 
 
 if __name__ == '__main__':

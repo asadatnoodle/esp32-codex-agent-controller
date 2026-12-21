@@ -1,21 +1,28 @@
 # asad-esp32
 
-Personal project for the Waveshare ESP32-S3-Touch-LCD-1.28. The round touchscreen runs a standalone request demo and a separate USB picker for real Codex chats on a Mac.
+Personal project for the Waveshare ESP32-S3-Touch-LCD-1.28. The round touchscreen shows live Codex Desktop activity over USB. Tap the eyes to browse real agents across projects. The board has no sample tasks.
 
-## Use the dial
+## Watch-style preview
 
-- **Home** starts with three simulated requests. Tap Product sync to review the first one, Inbox for the queue, or Agents for all tasks in the selected project.
-- **Agents** remembers the selected task in each project. Swipe vertically or tap a neighboring task to change selection. Tap the center to inspect it. Tap the project name to change projects. Swipe right to go back.
-- **Requests** offer a primary action and More. Later sends the request to the back of the queue. Next skips deferred requests. A tap on the count takes you home. Demo actions, including the demo Mac handoff, never affect real chats.
-- Press and release **BOOT** during normal operation to add a sample interruption, up to three times. Hold for over a second and release to restart the demo. Keep BOOT released during power-up.
+Open [simulator/watch.html](simulator/watch.html) locally. This standalone preview shares the new firmware's rendering and touch logic. Sample chat titles and simulated handoffs keep it independent of USB. [Design notes and usability checks](WATCH-DESIGN.md) explain the watchOS adaptations. Rebuild the preview with `python3 simulator/watch/build.py` using Clang with a wasm32 target and wasm-ld. The earlier browser concept remains in `simulator/index.html`.
 
-## Mac chats over USB
+## Live agents over USB
 
-Run `make bridge` from this folder with Codex CLI and the desktop app installed and signed in on the Mac. Tap **Mac chats** at the top of Home, select a chat, then tap **Open on Mac**. This asks macOS to open the selected Codex link. The dial acknowledges dispatch to macOS and cannot confirm which window is visible.
+Connect the board and run `make live` from this folder. The bridge follows local Codex Desktop chats, subagents and automations. For a specific dial use `.venv/bin/python scripts/live.py --serial SERIAL_NUMBER`. Add `--cwd .` to limit it to this workspace. The `--once` flag prints counts without opening USB. `make bridge` uses the same implementation.
 
-The bridge takes a snapshot of up to 12 recent unarchived chats using the local Codex app server. Only project basenames, simplified titles and chat IDs are sent to the dial. To limit the snapshot to this project, run `.venv/bin/python scripts/bridge.py --cwd .`. The device keeps titles in RAM and clears the list after 12 seconds without a heartbeat. Stop with Ctrl-C and restart to refresh the list or reconnect after unplugging. No login item is installed.
+- **Tap the eyes** or swipe up for active agents. The count includes agents waiting on you. Requests come first, followed by errors, then other work. Each row shows a chat name or agent nickname, its project and state. A single agent also shows a progress summary beneath its row.
+- **Tap the count** to choose All agents, Needs you or Recent. Swipe up in the filter menu to see active projects. Swipe left from the eyes for up to 12 recent inactive chats. The list will be empty if no work matches.
+- **Tap a row** for the latest recorded activity and swipe vertically between details. Each detail follows the same chat across reorderings. The device cancels a pending tap when the list changes. Swipe right or tap the chevron to go back.
+- **Open on Mac** asks macOS to open that chat in Codex. It requires a physical tap and uses a local allowlist. The device cannot approve, deny, send a prompt or execute commands. Complete decisions in Codex.
+- **Disconnecting** clears the roster from memory when the bridge exits or after eight seconds without updates. The bridge retries after USB interruptions while it is running. Stop it with Ctrl-C before updating firmware or running device checks. No login item is installed.
 
-Live approvals, retries, prompts and desktop activity tracking are outside this build. The bridge accepts only chat IDs from its snapshot. It never executes shell commands from the device.
+## How activity is read
+
+The bridge opens the local `state_5.sqlite` index in read-only mode, then follows session files under Codex’s sessions directory. It checks approximately every 400 ms and considers up to 96 recently updated, non-archived Desktop sessions, excluding internal approval reviewers. The initial read uses the last 2 MiB of each file. The state format is version dependent. A quiet session expires after 20 minutes. Remote-only work and requests that Codex does not log are invisible.
+
+The eyes blink at idle. They tilt between tool calls and focus during tool work. A recorded question or approval request widens them. They show concern on an error, smile after completion and rest after an interruption. Work elsewhere takes priority over the brief completion reaction.
+
+The USB payload contains short project and chat labels, a session-local numeric key, a state and a shortened Codex progress label. If that label is unavailable, the bridge uses the last recorded action type or a general status. Chat IDs stay on the Mac. Raw messages, reasoning, commands and tool outputs are excluded. Project names fall back to the working folder. Long labels are shortened for the circular display. Treat the dial as a private display.
 
 ## Try the simulator
 
@@ -34,7 +41,7 @@ Run `make setup` once and `make test` to compile the dial, test the navigation l
 
 Stop the bridge before using the serial port. For this board with the dial already in app1, use `make update PORT=/dev/cu.YOUR_PORT` to replace and verify only app1. The updater checks the expected partition table and both boot records. A standard PlatformIO upload can overwrite the factory app and bootloader. Avoid it on this board.
 
-Run `make device-check PORT=/dev/cu.YOUR_PORT` to inject a sample navigation sequence via USB and return to Home. This resets the demo. It does not check the physical glass. The optional `--frames` flag on `scripts/device_check.py` saves raw big-endian RGB565 frames in `.tools/`.
+Run `make device-check PORT=/dev/cu.YOUR_PORT` to check the live agent list, detail and filters over USB, then return to the eyes. It does not test the physical glass. The optional `--frames` flag on `scripts/device_check.py` saves raw big-endian RGB565 frames containing private labels in the ignored `.tools/` folder.
 
 The generated text bitmaps in `src/glyphs.h` use Geist from the simulator under [SIL OFL 1.1](OFL.txt). Regenerate them with `python3 scripts/fonts.py` using Pillow, fonttools and brotli.
 
