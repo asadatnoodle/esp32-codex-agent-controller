@@ -6,6 +6,12 @@ A round touchscreen for tracking OpenAI Codex agents across projects. The eyes o
 
 *Smart Attention simulation with sample chats. The standard USB bridge supports Open on Mac and Later. Allow once and Deny require the optional permission hook.*
 
+## Amber ring preview
+
+![Three simulated dials with the same white eyes and progressively brighter amber rings for one, two, and three or more waiting requests](docs/amber-pulse.gif)
+
+Each pulse takes 3.8 seconds. The ring gets brighter as more chats need a reply, reaching its peak at three. When the queue clears, the ring fades away.
+
 ## Try it without hardware
 
 Clone the repo and open [simulator/watch.html](simulator/watch.html) locally. On macOS, run `open simulator/watch.html`. Press **Play demo** for the sequence above, or tap the eyes and press **+ New request** while reading. The current request stays put as the counter changes. The offline preview shares the firmware's C++ renderer and touch logic. It never connects to Codex.
