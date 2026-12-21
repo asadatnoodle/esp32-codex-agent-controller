@@ -1,6 +1,7 @@
 #include "../src/dial.h"
 #include "../src/ring.h"
 #include <cassert>
+#include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
 using namespace dial;
@@ -99,7 +100,51 @@ static void checkRing(){
   ring.advance(20700,1,false);assert(ring.brightness==143);
   ring.advance(21500,1,false);assert(ring.brightness==143);
 }
+static float luminance(uint16_t pixel) {
+  auto linear=[](float x) { return x<=.04045f?x/12.92f:powf((x+.055f)/1.055f,2.4f); };
+  return .2126f*linear((pixel>>11)/31.f)+.7152f*linear(((pixel>>5)&63)/63.f)+.0722f*linear((pixel&31)/31.f);
+}
+static void checkPalette(){
+  float worst=100,eyeContrast=100;
+  for(auto c:faceColors){
+    uint16_t base=((c>>8)&0xf800)|((c>>5)&0x7e0)|((c>>3)&31);
+    float bg=luminance(base)+.05f;
+    eyeContrast=fminf(eyeContrast,1.05f/bg);
+    for(int index=1;index<eyes::Count;++index){
+      auto phase=eyes::Phase(index);
+      AttentionRing ring;
+      int waiting=phase==eyes::Review?1:0;
+      ring.advance(0,waiting,true,phase);
+      float low=2, high=0;
+      uint32_t time=0;
+      for(uint32_t t=0;t<10500;t+=17){
+        ring.advance(t,waiting,true,phase);
+        assert(ring.color==ringColors[index] && ring.core>=0 && ring.core<=1);
+        if(phase==eyes::Happy || phase==eyes::Rest){
+          if(ring.core>high){high=ring.core;time=t;}
+          if(t>3200)assert(!ring.brightness);
+        }else if(t>=350 && ring.core<low){low=ring.core;time=t;}
+      }
+      ring.advance(time,waiting,true,phase);
+      RingPixels fb;
+      ring.paint(fb,base);
+      for(int y=0;y<240;++y)for(int x=0;x<240;++x){
+        float r2=(x-119.5f)*(x-119.5f)+(y-119.5f)*(y-119.5f);
+        if(r2>=116*116 && r2<=117*117)
+          worst=fminf(worst,(luminance(fb.pixels[y][x])+.05f)/bg);
+      }
+    }
+  }
+  printf("Worst RGB565 core contrast %.2f:1, eyes %.2f:1\n",worst,eyeContrast);
+  assert(worst>=3 && eyeContrast>=12);
+  AttentionRing r;
+  r.advance(0,1,true,eyes::Happy);
+  assert(r.phase==eyes::Review);
+  r.advance(400,0,true,eyes::Concerned);
+  assert(r.phase==eyes::Concerned);
+}
 int main(){
+  checkPalette();
   checkRing();
   checkEyes();
   Dial d;

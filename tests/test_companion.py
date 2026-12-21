@@ -107,7 +107,8 @@ class ConnectionTests(TestCase):
         desktop.sample.side_effect = [
             ("working",1,0), ("thinking",1,0), ("review",1,1), ("working",1,0), KeyboardInterrupt()
         ]
-        old, new = Mock(), Mock()
+        old, new = Mock(supports_colors=False), Mock(supports_colors=True)
+        new.command.return_value = "BASE OK 0"
         old.sync.side_effect = [None, OSError("unplugged")]
         old.usb.read_until.return_value = new.usb.read_until.return_value = b""
         events = []
@@ -123,6 +124,8 @@ class ConnectionTests(TestCase):
         self.assertEqual(events,[("live","working"),("retry","thinking"),("retry","review"),("live","working")])
         self.assertEqual([call.args for call in opener.call_args_list],[("sample-serial",)]*2)
         old.usb.close.assert_called_once()
+        old.command.assert_not_called()
+        new.command.assert_called_once_with("BASE 0","BASE OK ")
         new.sync.assert_called_once()
         new.usb.close.assert_called_once()
 

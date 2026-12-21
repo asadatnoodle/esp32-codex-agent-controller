@@ -1,49 +1,87 @@
 # Agent Controller for Mac
 
-[Download the Apple silicon preview](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.1.0-beta.1) for macOS 14 or later. This is a community project for Codex Desktop. The DMG includes the app, a local USB service and firmware for one supported board. It does not require a separate Python or PlatformIO installation.
+[Download 0.2.0 for Apple silicon](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.2.0/Agent-Controller-arm64.dmg) · [Release notes and checksum](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.2.0) · [Build from source](#build-from-source)
 
-**Distribution status.** This preview has an ad-hoc signature. Apple has not notarized it. Gatekeeper may prevent it from opening. Check the SHA-256 digest against the release assets. For a local build, see [Build from source](#build-from-source).
+Requires **macOS 26 or later**, Codex Desktop and a compatible Waveshare board. The disk image includes the app, USB service and firmware. You don’t need to install Python or PlatformIO to use it. The [earlier beta for macOS 14](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.1.0-beta.1) uses the previous interface.
+
+## Verify the download
+
+> [!IMPORTANT]
+> The app is ad-hoc signed. Apple has not notarized it and Gatekeeper may prevent it from opening. The checksum verifies that your copy matches the release file. It does not establish the publisher’s identity.
+
+Download the DMG and its [SHA-256 file](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.2.0/Agent-Controller-arm64.dmg.sha256) into Downloads, then run the following in Terminal.
+
+```sh
+cd ~/Downloads
+shasum -a 256 -c Agent-Controller-arm64.dmg.sha256
+```
+
+Continue only if the result says `OK`. Drag **Agent Controller** to Applications and open the copy there. Launch Codex Desktop, close any serial monitor or terminal bridge and connect one board with a USB data cable.
 
 ## Connect an existing dial
 
-Open the disk image, drag Agent Controller to Applications and launch the copied app. Start Codex Desktop, close any serial monitor or terminal bridge, and connect a dial with a USB data cable.
+If the screen already shows the agent eyes, choose **Connect existing dial**. Choose **All projects** or a folder, then click **Connect to Codex**. The app remembers the USB serial number. **Disconnect dial** forgets the pairing. **Quit** stops monitoring and retains the pairing for next launch.
 
-If the display already shows the eyes, select **Connect existing dial**, choose a project folder or **All projects**, and click **Connect to Codex**. The app remembers the paired USB serial number. **Disconnect** forgets that pairing. **Quit** stops monitoring and keeps the pairing for next launch.
+<p align="center"><img src="connect.png" width="472" alt="Connected Mac app showing sample Storefront, Mobile and Docs chats with an amber waiting request"></p>
 
-![Project selection and live counts, with sample data](connect.png)
+Choose a chat to open it in Codex. Click **Keep in menu bar** to hide the window. Use the sliders in the top-right corner for Settings.
 
-The menu bar shows the connection status. On a MacBook with a camera cutout, click the small face beneath it to bring back the window. To hide that face, turn off **Notch eyes**. **Open at login** is optional.
+*These screenshots show the native views with sample data. The menu bar around the notch is simulated.*
+
+## MacBook notch
+
+<img src="compact.png" width="738" alt="Compact notch with a main face and four individual chat faces to the right of the camera">
+
+On a MacBook with a camera cutout, the face sits beside the camera. Click it to see active chats. Select a chat on the right to see its activity on the left. Click the large detail to open that chat in Codex.
+
+<img src="notch.png" width="738" alt="Expanded notch with Storefront selected and three other chats visible">
+
+Use the arrows to page through more than four active chats. When all is quiet, the picker shows recent chats. Press Escape or click outside to close it.
+
+## Settings
+
+<p align="center"><img src="settings.png" width="290" alt="Face color, notch placement, login and sleep settings"></p>
+
+- **Face color** changes the background of the eyes on all three surfaces. Choose Black (default), Graphite, Midnight, Plum, Pine or Merlot. The Mac resends your choice when the dial reconnects. The [status rings](../../WATCH-DESIGN.md#seven-reactions) keep their meanings.
+- **Notch eyes** controls the matte black notch independently of the Liquid Glass window. **Split across camera** puts the main face on the left and small faces on the right. Leave it off when app menus reach the camera.
+- **Open at login** starts the companion when you sign in.
+- **Keep Mac awake** is on by default. It prevents idle system sleep while the paired dial is connected and at least one monitored chat is thinking or working. The app releases its request when work stops, only waiting or blocked chats remain, the dial disconnects or the app quits. Display sleep, manual sleep and lid behavior stay unchanged.
 
 ## First install
 
-![A detected USB device and a compatible factory board, shown with sample data](setup.png)
+Use only the **Waveshare ESP32-S3-Touch-LCD-1.28** with 16 MB flash and matching factory software. A compatible USB chip alone cannot identify the display. The app checks the bootloader, partition layout, factory demo, boot records and unused second slot. It may refuse a different factory revision of the same model.
 
-Use only the **Waveshare ESP32-S3-Touch-LCD-1.28** with 16 MB flash and the matching factory software. A compatible USB chip alone cannot identify the display. The app checks the bootloader, partition layout, factory demo, boot records and unused second slot. Another factory revision can be refused even if the model name matches.
+<p align="center">
+  <img src="setup.png" width="345" alt="USB detection screen with Connect existing dial and Check firmware">
+  <img src="install.png" width="345" alt="Compatible board screen explaining the private backup before installation">
+</p>
 
-1. Select **Check firmware**. The check restarts the board without writing flash.
-2. If the board matches, review **Install firmware**. Keep the USB cable connected and the Mac awake. A full backup at the conservative USB speed can take about 25 minutes.
-3. The app saves a private snapshot in `~/Library/Application Support/Agent Controller/Backups/`, verifies it against the board, then writes and verifies the new image in the second slot. It selects that slot only after verification. Keep backups private. They can contain credentials.
-4. After the board restarts and replies, choose **Connect to Codex**. For a later update, disconnect in the app and use **Check firmware** again.
+1. Choose **Check firmware**. This restarts the board without writing flash.
+2. Once compatibility is confirmed, review **Install firmware**. Keep the cable connected, the lid open and the Mac awake. A full backup can take about 25 minutes. The automatic sleep setting applies to active chats after setup.
+3. The app saves a snapshot in `~/Library/Application Support/Agent Controller/Backups/`, verifies it against the board, then writes and verifies the dial in the second slot. It selects that slot only after verification. Keep backups private. They can contain credentials.
+4. After the board restarts and replies, select a project scope and choose **Connect to Codex**.
 
-**Switch to factory demo** selects the preserved demo on an already installed dial. It retains the second application and does not restore a full flash snapshot. If an operation fails, keep the backup and check the board again. Do not erase the flash or upload a different partition table.
+## Update an existing dial
+
+Quit the old app before replacing it in Applications. Launch the new version. If already paired, open **Settings → Disconnect dial**. Choose **Check firmware → Update firmware** and keep the board connected until verification finishes. Reconnect to Codex to sync the selected color.
+
+**Switch to factory demo** selects the preserved demo and keeps the second application. A complete flash restore is a separate operation. If setup pauses, preserve your backup and check the board again. Avoid erasing flash or uploading another partition table.
 
 ## Reconnection and privacy
 
-![The waiting screen during USB loss and an amber request after reconnection, with sample data](reconnect.png)
+Unplugging the dial keeps the Mac face active. The app waits for the same USB serial number, checks the protocol and sends a fresh list when the dial returns. The app reports a live connection after the board acknowledges the list.
 
-Unplug the dial without choosing **Disconnect**. The Mac face continues following local activity while the app waits for the same USB serial number. After the dial comes back, the app checks its protocol and sends a fresh list. **Connected to Codex** appears only after the board acknowledges the list.
+The app reads local Codex Desktop session data and sends short project, chat and activity labels over USB. Use a trusted dial. Tapping a known chat can open it on your Mac. Approvals stay in Codex. The installer leaves permission hooks untouched.
 
-The app reads local Codex Desktop session data. It sends short project, chat and activity labels over USB. Use a trusted dial. A physical tap can open a known chat on the Mac. The app leaves approvals in Codex. It does not install a permission hook.
-
-The preview was tested on a configured dial. The first-install and factory-switch paths were exercised against a copy of a factory image. The five-second disconnect test used two separate pseudo-terminals. A physical unplug and replug on this build remains unverified.
+The app was tested with a configured dial. First install and factory switching were exercised against a copy of a factory image. A five-second disconnect test used two pseudo-terminals. Physical unplug and replug remains unverified on this build.
 
 ## Build from source
 
-On an Apple silicon Mac with Xcode, uv and Python 3.13 available, run the following from the repository root.
+Use an Apple silicon Mac with macOS 26 or later, Xcode with the macOS 26 SDK, uv and Python 3.13. Run these commands from the repository root.
 
 ```sh
 make setup
 make mac-app
 ```
 
-The build runs tests, compiles the ESP32 program and SwiftUI app, bundles the USB helper, and creates the DMG and checksum under `dist/`. This process does not flash a board. The USB helper sources and third-party notices are included in the app under `Contents/Resources/USB-service-sources.zip`. Use `DIAL_TEST_GAP=5 make test` to repeat the simulated cable-loss test.
+This runs tests, builds firmware and the SwiftUI app, bundles the USB helper and writes the DMG and checksum under `dist/`. It leaves the board untouched. The app bundles the USB helper sources and third-party notices under `Contents/Resources/`. Run `DIAL_TEST_GAP=5 make test` to repeat the simulated disconnect and `make mac-power-test` to verify the idle sleep assertion.

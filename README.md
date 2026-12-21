@@ -1,34 +1,60 @@
-# ESP32 Codex Agent Controller
+<h1 align="center">ESP32 Codex Agent Controller</h1>
 
-A round touchscreen for tracking OpenAI Codex agents across projects. The eyes on a Waveshare ESP32-S3 follow activity on your Mac. When an agent needs you, tap the eyes to open its request.
+<p align="center">See when Codex needs you, from a round touchscreen on your desk or the notch on your MacBook.</p>
 
-**[Download Agent Controller for Apple silicon](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.1.0-beta.1/Agent-Controller-arm64.dmg)** · [Release notes and checksum](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.1.0-beta.1) · [Setup guide](docs/mac/README.md)
+<p align="center">
+  <a href="https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/asadatnoodle/esp32-codex-agent-controller?color=8064bf"></a>
+  <a href="https://github.com/asadatnoodle/esp32-codex-agent-controller/actions/workflows/checks.yml"><img alt="Dial and bridge checks" src="https://github.com/asadatnoodle/esp32-codex-agent-controller/actions/workflows/checks.yml/badge.svg?branch=main"></a>
+  <a href="docs/mac/README.md"><img alt="macOS 26 or later on Apple silicon" src="https://img.shields.io/badge/macOS_26%2B-Apple_silicon-303136?logo=apple"></a>
+  <a href="#board-and-factory-demo"><img alt="Waveshare ESP32-S3" src="https://img.shields.io/badge/Waveshare-ESP32--S3-3276ab"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-35845a"></a>
+</p>
 
-This preview targets macOS 14 or later. It is ad-hoc signed and hasn’t been notarized by Apple. macOS may block a downloaded copy. The [build instructions](docs/mac/README.md#build-from-source) are available if you prefer to compile it locally.
+<p align="center">
+  <strong><a href="https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.2.0/Agent-Controller-arm64.dmg">Download for Mac</a></strong> ·
+  <a href="docs/mac/README.md">Setup guide</a> ·
+  <a href="#try-it-without-hardware">Simulator</a> ·
+  <a href="WATCH-DESIGN.md">Design guide</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-## One agent, two displays
+<p align="center"><img src="docs/mac/notch.png" width="738" alt="Expanded MacBook notch showing four Codex chats and a checkout task waiting for permission"></p>
 
-![MacBook notch preview with focused eyes during work and a curved amber edge when a reply is needed](docs/mac/notch.png)
+One chat is running tests. Another needs a decision. The eyes turn toward you and the ring pulses amber. **Click the notch** to see which chat is waiting, or **tap the dial** to read the request. Choose **Open on Mac** to pick up that chat in Codex.
 
-On a MacBook with a camera cutout, a second pair of eyes sits just below the notch. The Mac and the dial follow the same chats. Click the eyes on the Mac to open the companion, or tap the dial for the waiting request. Unplugging the dial leaves the Mac eyes active. The companion looks for the same USB serial number when it returns.
+## The Mac app and the dial
 
-**Getting started**
+<p align="center">
+  <img src="docs/mac/connect.png" width="350" alt="Agent Controller dashboard with a connected dial and chats across three projects">
+  &nbsp;&nbsp;
+  <img src="docs/mac/settings.png" width="278" alt="Agent Controller settings with six face colors, notch layout and idle sleep controls">
+</p>
 
-1. Drag Agent Controller to Applications and open it. Start Codex Desktop and connect one Waveshare ESP32-S3-Touch-LCD-1.28 with a USB data cable.
-2. Choose **Connect existing dial** if it already shows the agent eyes. For a factory board, choose **Check firmware** and review the [compatibility and backup notes](docs/mac/README.md#first-install) before installing.
-3. Choose all projects or a single working folder, then **Connect to Codex**. Choose **Keep in menu bar** to close the window. **Notch eyes** and **Open at login** are separate settings.
+*Native Mac views with sample chats. The notch preview uses a simulated menu bar.*
 
-![Native Mac app with sample data showing project selection and a connected dial](docs/mac/connect.png)
+- **Follow one project or all of them.** The Liquid Glass window lists active and recent chats. Click a row to open it in Codex. Keep the app in the menu bar when you’re done.
+- **See several agents at once.** The matte black notch shows up to four small faces beside the camera. Expand it to browse the rest. The Mac keeps watching your chats if you unplug the dial.
+- **Choose a face color.** Black, Graphite, Midnight, Plum, Pine and Merlot work across the app, notch and updated dial. Each keeps the white eyes and status rings distinct.
+- **Keep the Mac awake during work.** With the dial connected, thinking or working chats prevent idle system sleep by default. The display can still sleep. Turn this off in Settings.
+
+## Get started
+
+You’ll need an Apple silicon Mac running **macOS 26 or later**, Codex Desktop, a **Waveshare ESP32-S3-Touch-LCD-1.28** with 16 MB flash and a USB data cable.
+
+> [!IMPORTANT]
+> [Agent Controller 0.2.0](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.2.0) is ad-hoc signed and hasn’t been notarized by Apple. Gatekeeper may block it. [Verify the download or build from source](docs/mac/README.md#verify-the-download).
+
+1. Open the DMG, drag **Agent Controller** to Applications and launch it. Start Codex Desktop and plug in one board.
+2. If the dial shows eyes, choose **Connect existing dial**. For a new board, choose **Check firmware** and follow the [first install and backup guide](docs/mac/README.md#first-install). [Update an older dial](docs/mac/README.md#update-an-existing-dial) to sync face colors.
+3. Select **All projects** or choose a folder, then click **Connect to Codex**. Click the eyes beside the camera or tap the round screen to explore your chats.
 
 ## The agent’s design language
 
-The whole dial is the face. The eyes show what the agent is doing. A thin ring at the edge tells you whether to look closer. When a job finishes, the eyes smile and the ring glows light green once. When a chat needs a reply, the eyes stay wide and amber keeps pulsing.
+The entire circle is the face. The Mac and ESP32 share the same animation code. A dark rim means idle, lilac means thinking and blue means working. Amber asks for your attention. A coral double pulse signals an error, a green smile marks a finished turn and silver marks an interruption.
 
-![Simulation of all seven expressions, from a quiet blink through thinking, working, waiting for input, an error, an interruption and a completion smile](docs/reactions/tour.gif)
+![Simulation of the seven expressions and rings on the dial](docs/reactions/tour.gif)
 
 [See each reaction, its timing and how the dial handles several chats](WATCH-DESIGN.md#seven-reactions).
-
-**Preview status.** The bundled firmware uses seven eye expressions and a pulsing amber ring. The Mac echoes the expressions and amber cue. Other ring colors in the tour are design simulations.
 
 ### Amber ring preview
 
@@ -57,7 +83,12 @@ This offline simulator uses sample chats and the firmware's C++ renderer and tou
 
 Swipe down from the eyes when no requests are waiting to preview an expression. The [design guide](WATCH-DESIGN.md) covers the face, circular touch targets and usability checks.
 
-## Terminal alternative for developers
+## Developer guide
+
+<details>
+<summary>Terminal bridge, optional approvals and privacy</summary>
+
+### Terminal bridge
 
 Quit the menu bar app before running the terminal bridge. Use macOS, Codex Desktop, uv and the Waveshare ESP32-S3-Touch-LCD-1.28. For a dial **already running this firmware**, connect the USB cable and run the following from the repo root.
 
@@ -81,11 +112,16 @@ The Mac reads the local `state_5.sqlite` index in read-only mode and tails Codex
 
 USB carries short project and chat labels, a session key, a state and a progress label or action type. Chat IDs, chat bodies, reasoning and tool outputs stay off the board. The optional approval path also displays the configured command. Treat labels as private. The dial clears the roster on disconnect or after eight seconds without updates.
 
-## Rebuilding the preview
+</details>
+
+<details>
+<summary>Simulator, firmware builds and device checks</summary>
+
+### Rebuilding the preview
 
 Run `python3 simulator/watch/build.py` with Clang targeting wasm32 and wasm-ld. To regenerate [Smart Attention](docs/smart-attention.gif) from sample data, run `make demo-gif` with Node.js, NumPy, Pillow, fonttools and brotli installed. The recorder checks the screen transitions as it runs. The [reaction GIFs](docs/reactions/) and [amber comparison](docs/amber-pulse.gif) are separate design assets. Earlier [request](simulator/index.html) and [dial](simulator/dial.html) concepts are preserved separately.
 
-## Build and verify
+### Build and verify
 
 Run `make setup` once and `make test` to compile the dial, test the navigation logic and check the bridge and update guards. `make build` compiles only. Build products go under `.pio/build/waveshare-round/`. These commands leave the board alone.
 
@@ -93,13 +129,15 @@ Stop the bridge before using the serial port. For this board with the dial alrea
 
 Run `make device-check PORT=/dev/cu.YOUR_PORT` to check the live agent list, detail and filters over USB, then return to the eyes. It does not test the physical glass. The optional `--frames` flag on `scripts/device_check.py` saves raw big-endian RGB565 frames containing private labels in the ignored `.tools/` folder.
 
-The generated text bitmaps in `src/glyphs.h` use Geist from the simulator under [SIL OFL 1.1](OFL.txt). Regenerate them with `python3 scripts/fonts.py` using Pillow, fonttools and brotli.
+The generated text bitmaps in `src/glyphs.h` use Geist from the simulator under [SIL OFL 1.1](licenses/Geist-OFL.txt). Regenerate them with `python3 scripts/fonts.py` using Pillow, fonttools and brotli.
 
-## Development setup
+### Development setup
 
 - `make setup` installs PlatformIO and Espressif esptool into a project-local Python 3.13 environment using uv. The first build downloads the compiler, Arduino core and TFT_eSPI.
 - `make ports` lists serial ports. The board uses a CH343 USB serial bridge (USB ID `1A86:55D3`). Close any serial monitor before accessing it with esptool.
 - `make check-backup` checks the saved image against its SHA-256 checksum, without accessing USB.
+
+</details>
 
 ## Board and factory demo
 
@@ -116,7 +154,9 @@ The dial uses the GC9A01 display over HSPI and a separate I²C touch driver. TFT
 | QMI8658 motion sensor | Same I²C bus as touch |
 | Battery sense | GPIO 1 with a 3:1 divider |
 
-## Backup and recovery
+<details>
+<summary>Backup and recovery</summary>
+
 
 On this unit, app0 at `0x10000` contains the factory demo. The dial occupies app1 at `0x310000`. The factory boot record remains at `0xe000` and the second boot record at `0xf000` selects the dial. Preserve both application slots and the verified full backup before any recovery work.
 
@@ -127,3 +167,13 @@ To take another snapshot, run `.venv/bin/python scripts/backup.py PORT backups/N
 For recovery on this same board, first check the checksum and back up anything newer. Restoring replaces the entire current flash. Use Espressif esptool with the full 16 MiB image at offset `0x0`, then compare it with `verify-flash`. A normal build never restores or uploads firmware.
 
 See the [Waveshare pinout and specifications](https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.28) and [Espressif flash commands](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-commands.html).
+
+</details>
+
+## Contributing
+
+[Report a bug](https://github.com/asadatnoodle/esp32-codex-agent-controller/issues/new/choose) or see the [contribution guide](CONTRIBUTING.md) for the simulator, source layout and test commands. Please use sample chats in public screenshots and keep device backups private.
+
+## License and credits
+
+Agent Controller is an independent community project released under the [MIT License](LICENSE). The eyes draw on [Bloub](licenses/bloub-MIT.txt) by Jérémy Perret. Geist and the generated glyphs use the [SIL Open Font License](licenses/Geist-OFL.txt). The Mac app includes third-party notices for its bundled USB service.

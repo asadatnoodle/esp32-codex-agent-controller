@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a problem with the dial, Mac app, notch or simulator.
+body:
+  - type: markdown
+    attributes:
+      value: Use sample chats. Omit USB serial numbers, flash backups, local paths and session logs.
+  - type: input
+    id: environment
+    attributes:
+      label: Version and setup
+      description: Include the release or commit, macOS version and board model if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the last successful step and whether you used hardware or the simulator.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened instead?
+    validations:
+      required: true

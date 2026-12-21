@@ -1,0 +1,31 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Dial and Codex bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test circular controls, eyes and ring contrast
+        run: |
+          c++ -std=c++11 -Wall -Wextra tests/dial.cpp -o "$RUNNER_TEMP/dial-tests"
+          "$RUNNER_TEMP/dial-tests"
+          c++ -std=c++17 -Wall -Wextra -c mac/Eyes.cpp -o "$RUNNER_TEMP/Eyes.o"
+      - name: Test local activity and permission handling
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bridge"
+          source "$RUNNER_TEMP/bridge/bin/activate"
+          python -m pip install pyserial==3.5
+          python -m unittest discover -s tests -p test_live.py
+          python -m unittest discover -s tests -p test_permission.py

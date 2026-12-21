@@ -183,7 +183,13 @@ def connect(number):
         raise
 
 
-def run_live(number, cwd):
+def run_live(number, cwd, palette_fd=None):
+    # One unsigned palette index per byte. Only the app's private pipe can
+    # change the base. Reapply the latest choice after a reconnect.
+    base = 0
+    applied = None
+    if palette_fd is not None:
+        os.set_blocking(palette_fd, False)
     desktop = live.Desktop(Path(os.environ.get("CODEX_HOME") or Path.home()/".codex"), cwd)
     last = link = None
     retry_at = 0
@@ -191,6 +197,16 @@ def run_live(number, cwd):
     smile_until = 0
     try:
         while True:
+            if palette_fd is not None:
+                try:
+                    choices = os.read(palette_fd, 256)
+                    if not choices:
+                        return
+                    for choice in choices:
+                        if choice < 6:
+                            base = choice
+                except BlockingIOError:
+                    pass
             now = time.monotonic()
             state = desktop.sample(time.time())
             phase, active, waiting = state
@@ -198,7 +214,7 @@ def run_live(number, cwd):
             if phase in ("review", "blocked"):
                 smile_until = 0
             elif any(a.ident in previous_active and a.phase == "finished" for a in desktop.agents):
-                smile_until = now + 2.4
+                smile_until = now + 3.2
             previous_active = {a.ident for a in desktop.agents
                                if a.phase in ("thinking", "working", "review", "blocked")}
             if now < smile_until:
@@ -206,8 +222,13 @@ def run_live(number, cwd):
             try:
                 if link is None and now >= retry_at:
                     link = connect(number)
+                    applied = None
                 if link is not None:
-                    link.sync(state, desktop.agents)
+                    if link.supports_colors and base != applied:
+                        if link.command(f"BASE {base}", "BASE OK ") != f"BASE OK {base}":
+                            raise OSError("Dial did not acknowledge face color")
+                        applied = base
+                    link.sync((phase, active, waiting), desktop.agents)
                     until = time.monotonic()+.35
                     while time.monotonic() < until:
                         link.handle(link.usb.read_until(b"\n", 256).decode("ascii", "replace").strip())
@@ -219,9 +240,14 @@ def run_live(number, cwd):
             # Keep the Mac face live while USB is away. A fresh Link must
             # acknowledge a full roster before reporting a reconnection.
             status = "live" if link is not None else "retry"
-            summary = (status, phase, active, waiting, len(desktop.agents))
+            # Progress text and chat identity can change while all counters stay
+            # the same. Only send the short, sanitized roster over the local pipe.
+            summary = (status, phase, active, waiting, desktop.agents, applied if link else None)
             if summary != last:
-                emit(status, phase=phase, active=active, waiting=waiting, count=summary[4])
+                emit(status, phase=phase, active=active, waiting=waiting, count=len(desktop.agents),
+                     base=applied if link else None,
+                     chats=[dict(id=a.ident, project=a.project, title=a.title,
+                                 phase=a.phase, activity=a.activity) for a in desktop.agents])
                 last = summary
             if link is None:
                 time.sleep(.4)
@@ -260,7 +286,7 @@ def main():
         def stop(*_):
             raise SystemExit
         signal.signal(signal.SIGTERM,stop)
-        run_live(args.number, args.identity)
+        run_live(args.number, args.identity, sys.stdin.fileno() if os.environ.get("DIAL_PALETTE_PIPE")=="1" else None)
         return
     if args.action == "connect":
         try:

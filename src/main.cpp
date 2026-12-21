@@ -28,9 +28,9 @@ bool readTouch(uint8_t reg,uint8_t *buf,size_t n){
   return true;
 }
 void status(){
-  Serial.printf("DIAL 1 screen=%s selected=%d touch=%02x slot=%s roster=2 attention=1 live=%d phase=%d active=%d waiting=%d rows=%d total=%d ring=%d light=%d preview=%d uptime=%lu\n",
+  Serial.printf("DIAL 1 screen=%s selected=%d touch=%02x slot=%s roster=2 attention=1 live=%d phase=%d active=%d waiting=%d rows=%d total=%d ring=%d light=%d preview=%d uptime=%lu colors=1 base=%u rim=%06lx\n",
     screens[d.page],d.selected,chip,esp_ota_get_running_partition()->label,d.connected,int(ui.animator.phase),
-    d.data.active,d.data.waiting,d.length(),d.data.count,ui.ring.level,ui.ring.brightness,int(ui.ring.preview),millis());
+    d.data.active,d.data.waiting,d.length(),d.data.count,ui.ring.level,ui.ring.brightness,int(ui.ring.preview),millis(),ui.baseIndex,(unsigned long)ui.ring.color);
 }
 void refresh(){ui.draw();status();}
 void gesture(int x,int y,int dx,int dy,bool physical){
@@ -106,6 +106,12 @@ void offline(){
 void serialCommand(const String &s){
   int x,y,dx,dy;
   if(s=="STATUS")status();
+  else if(s.startsWith("BASE ")){
+    if(s.length()!=6 || s[5]<'0' || unsigned(s[5]-'0')>=faceCount){Serial.println("ERROR");return;}
+    ui.baseIndex=s[5]-'0';
+    if(d.page==Face)ui.draw();
+    Serial.printf("BASE OK %u\n",ui.baseIndex);
+  }
   else if(s=="OFFLINE")offline();
   else if(s=="RESET"){d.browse();d.back();ui.ring=AttentionRing{};refresh();}
   else if(s=="RING PREVIEW"){ui.previewRing();refresh();}

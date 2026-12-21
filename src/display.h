@@ -182,6 +182,7 @@ struct Display {
   }
   eyes::Animator animator;
   AttentionRing ring;
+  unsigned baseIndex=0;
   void previewRing(){
     if(d.page==Face && !d.waiting)ring.startPreview(now);
   }
@@ -233,11 +234,11 @@ struct Display {
     if(!showingFace || d.reaction!=shown){
       reactionAt=now;shown=d.reaction;
     }
-    if(now-reactionAt>=2400)shown=d.reaction=eyes::Welcome;
+    if(now-reactionAt>=(shown==eyes::Happy?3200u:2400u))shown=d.reaction=eyes::Welcome;
     uint32_t elapsed=showingFace?now-lastFrame:0;
-    // The live phase survives the 2.4 s demo preview and normal redraws.
-    ring.advance(now,d.waiting,motion);
-    eyes::Phase phase=ring.level?eyes::Review:d.connected && shown==eyes::Welcome ? d.data.phase : shown;
+    eyes::Phase phase=d.connected && shown==eyes::Welcome ? d.data.phase : shown;
+    ring.advance(now,d.waiting,motion,phase);
+    if(ring.level)phase=eyes::Review;
     animator.advance(pressed==Dial::Main?eyes::Curious:phase,now,elapsed>100?100:elapsed,motion);
     showingFace=true;lastFrame=now;
   }
@@ -246,13 +247,14 @@ struct Display {
     if(d.page==Face && now-lastFrame>=34)draw();
   }
   void draw(){
-    fb.fillSprite(bg);
+    Color base=d.page==Face?rgb(faceColors[baseIndex]):bg;
+    fb.fillSprite(base);
     if(d.page!=Face){showingFace=false;ring=AttentionRing{};}
     switch(d.page){
       case Face:
         updateEyes();
-        ring.paint(fb);
-        eyes::paint(fb,animator.current,animator.lid);
+        ring.paint(fb,base);
+        eyes::paint(fb,animator.current,animator.lid,0,base);
         break;
       case Request:case Options:attention();break;
       case Receipt:receipt();break;

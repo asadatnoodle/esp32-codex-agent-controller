@@ -9,7 +9,7 @@ mkdir -p "$out" "$contents"/{MacOS,Resources} .tools/mac/Dial.iconset
 cp .tools/mac/AgentController "$contents/MacOS/"
 cp mac/Info.plist "$contents/"
 cp .pio/build/waveshare-round/firmware.bin "$contents/Resources/"
-cp licenses/bloub-MIT.txt OFL.txt "$contents/Resources/"
+cp LICENSE licenses/bloub-MIT.txt licenses/Geist-OFL.txt "$contents/Resources/"
 .venv/bin/python mac/notices.py "$contents/Resources"
 ditto --norsrc .tools/mac/dist/DialService "$contents/Resources/DialService"
 swift -module-cache-path "$PWD/.tools/mac/ModuleCache" mac/Icon.swift .tools/mac/Dial.iconset

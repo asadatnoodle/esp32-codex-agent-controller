@@ -42,8 +42,13 @@ demo-gif:
 	node simulator/watch/record.cjs > .tools/record.jsonl
 	python3 simulator/watch/animate.py
 
-.PHONY: mac-app
-mac-app: test
+.PHONY: mac-app mac-power-test
+mac-power-test:
+	mkdir -p .tools/mac/ModuleCache
+	swiftc -parse-as-library -module-cache-path "$(CURDIR)/.tools/mac/ModuleCache" mac/Awake.swift tests/AwakeTests.swift -o .tools/mac/check-awake
+	.tools/mac/check-awake
+
+mac-app: test mac-power-test
 	uv pip install --python .venv/bin/python pyinstaller==6.16.0
 	bash mac/build-helper.sh
 	bash mac/build-ui.sh

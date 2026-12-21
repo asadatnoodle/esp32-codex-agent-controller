@@ -272,6 +272,7 @@ class Link:
         self.next_key = 1
         self.allowed = {}
         self.last = None
+        self.supports_colors = False
         self.sent = 0
 
     def command(self, command, prefix, seconds=1):
@@ -310,6 +311,7 @@ class Link:
         for _ in range(5):
             try:
                 hello = self.command("STATUS", "DIAL 1 ", .65)
+                self.supports_colors = "colors=1" in hello.split()
                 if "roster=2" not in hello or "slot=app1" not in hello:
                     raise RuntimeError("This board needs the live agent firmware")
                 if self.inbox and "attention=1" not in hello:

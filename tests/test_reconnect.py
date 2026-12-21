@@ -70,6 +70,8 @@ class ReconnectTests(TestCase):
             return phase,1,int(review)
         def event(status,**data):
             nonlocal lost
+            self.assertEqual(data["chats"], [dict(id="sim", project="Sample", title="Example",
+                phase=data["phase"], activity="New request" if data["waiting"] else "Original")])
             history.append((status,data["phase"]))
             if status=='live':
                 if lost:
@@ -97,3 +99,47 @@ class ReconnectTests(TestCase):
                 if d.master is not None:
                     os.close(d.master)
                 os.close(d.slave)
+
+
+class MacRosterTests(TestCase):
+    def test_same_counts_new_activity_reaches_mac(self):
+        desktop = Mock()
+        events = []
+        updates = iter(["Building","Building","Testing"])
+        def sample(now):
+            desktop.agents = (Agent("example","Dial","USB","working",next(updates)),)
+            return "working",1,0
+        desktop.sample.side_effect = sample
+        def receive(status,**data):
+            events.append((status,data["chats"][0]["activity"]))
+        with patch.object(service.live,"Desktop",return_value=desktop), \
+             patch.object(service,"connect",side_effect=service.Refused("offline")), \
+             patch.object(service,"emit",side_effect=receive), \
+             patch.object(service.time,"sleep"), self.assertRaises(StopIteration):
+            service.run_live("test-only",None)
+        self.assertEqual(events,[("retry","Building"),("retry","Testing")])
+
+    def test_palette_change_is_acknowledged_without_reopening_usb(self):
+        desktop, link = Mock(), Mock()
+        desktop.agents = ()
+        desktop.sample.return_value = ("idle",0,0)
+        link.supports_colors = True
+        link.command.side_effect = ["BASE OK 0","BASE OK 3"]
+        events = []
+        read_fd,write_fd = os.pipe()
+        self.addCleanup(os.close,read_fd)
+        self.addCleanup(os.close,write_fd)
+        os.write(write_fd,b"\x00")
+        def receive(status,**data):
+            events.append((status,data["base"]))
+            if len(events)==1:
+                os.write(write_fd,b"\x03\xff")
+            else:
+                raise Done
+        with patch.object(service.live,"Desktop",return_value=desktop), \
+             patch.object(service,"connect",return_value=link) as connect, \
+             patch.object(service,"emit",side_effect=receive), \
+             patch.object(service.time,"monotonic",side_effect=[1,1,2,3,3,4]), self.assertRaises(Done):
+            service.run_live("test-only",None,read_fd)
+        connect.assert_called_once()
+        self.assertEqual(events,[("live",0),("live",3)])

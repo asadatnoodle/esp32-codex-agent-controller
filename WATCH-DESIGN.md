@@ -4,13 +4,13 @@
 
 ## The dial is the face
 
-The face has two white eyes on black. A change in gaze, tilt or eyelid height gives the agent its expression. A thin ring follows the circumference, leaving the space between and above the eyes clear. The project name, request count and action labels appear after a tap.
+The face has two white eyes on a dark circle. Black is the default. A change in gaze, tilt or eyelid height gives the agent its expression. A thin ring follows the circumference, leaving the space between and above the eyes clear. The project name, request count and action labels appear after a tap.
 
 The duration of the light matters. A request keeps pulsing because someone still needs to act. A completed job gets one glow and a smile, then the face settles. At idle, the unlit rim leaves only the occasional blink.
 
 ## Seven reactions
 
-These loops show the approved design. The [firmware in this repository](src/display.h) renders the seven expressions and a full amber ring. The remaining ring colors are simulated. [Watch the complete tour](docs/reactions/tour.gif).
+These loops show the approved design. The firmware and Mac app compile the same [expressions](src/eyes.h) and [ring palette and timing](src/ring.h). The loops illustrate each state. [Watch the complete tour](docs/reactions/tour.gif).
 
 | Preview | What happened | What you see |
 | --- | --- | --- |
@@ -49,13 +49,17 @@ On the dial, hold the eyes for one second with an empty queue to compare the thr
 
 The [offline simulator](simulator/watch.html) uses the firmware’s C++ layout, glyphs and hit testing with sample chats. It has no USB access. The physical dial has a round 240 × 240 display and no Digital Crown, so touch handles navigation and decisions.
 
+## Face color
+
+Choose Black, Graphite, Midnight, Plum, Pine or Merlot in the Mac app’s Settings. The choice changes the circle behind the eyes. The black notch surround, white eyes and status colors stay fixed. The Mac remembers the selection and sends the palette index to the paired dial each time it connects. The dial keeps the color in memory until power is lost.
+
+The rim has a thin bright core and a softer glow just inside it. The core stays legible even at the quiet part of a recurring pulse. The glow conveys relative intensity. The contrast test in `tests/dial.cpp` checks the darkest recurring core and the peaks of one-shot reactions against all six backgrounds after conversion to RGB565. Fades intentionally end at zero.
+
 ## The MacBook face
 
-![Working and waiting states in the MacBook notch preview](docs/mac/notch.png)
+The matte black face extends the camera housing to the right, keeping space for app menus. **Split across camera** puts the main face on the left and active chats on the right. A click expands the chat picker. Choose a chat and click its detail to open it in Codex. The main companion uses native Liquid Glass.
 
-The second face sits just below the built-in camera housing. It uses an 88 × 27 point black tab. The eyes convey the same states as the dial, and the amber edge follows the same three brightness levels and 3.8-second rhythm. Each display runs its own animation clock. The faces share activity, so their blinks and pulse peaks can differ.
-
-Click the tab to open the Mac companion. The face keeps following Codex while the paired board is unplugged. Hide it from the menu bar or turn off **Notch eyes** in the app. On a display without a cutout, only the menu bar control appears. Reduce Motion steadies the Mac eyes and holds the amber edge at its peak.
+The faces follow the same activity and timing rules. Independent animation clocks mean blinks and pulse peaks can differ slightly. Reduce Motion steadies the Mac eyes and the repeating rings. The Mac keeps following Codex when the USB cable is disconnected. Displays without a camera cutout use the menu bar control.
 
 ## Eye movement and attribution
 
