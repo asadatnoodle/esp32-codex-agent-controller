@@ -1,12 +1,55 @@
-# A watch-sized Codex controller
+# The agent’s design language
 
-The first question at a glance is **who needs me?** The second is **what would happen if I tapped?** The overview answers the first. The request answers the second. The physical dial has a circular 240 × 240 display and no Digital Crown, so touch carries both navigation and decisions.
-
-[Try the local preview](simulator/watch.html). It uses the firmware’s C++ layout, glyphs, navigation, sample tasks and hit testing. It runs offline with a simulated Mac and no USB access.
+**The circle is the agent.** From across a desk, you should be able to tell whether it can keep working or needs you. Up close, a tap tells you which chat is waiting and what it wants to do.
 
 ## The dial is the face
 
-The entire screen is the face. Tap to open the first waiting request or the active list. Swipe up for all agents. Swipe left for recent chats or down to preview an expression. The eyes follow local Codex Desktop events. When disconnected, the browser explains how to reconnect. Sample agents are confined to the offline simulator.
+The face has two white eyes on black. A change in gaze, tilt or eyelid height gives the agent its expression. A thin ring follows the circumference, leaving the space between and above the eyes clear. The project name, request count and action labels appear after a tap.
+
+The duration of the light matters. A request keeps pulsing because someone still needs to act. A completed job gets one glow and a smile, then the face settles. At idle, the unlit rim leaves only the occasional blink.
+
+## Seven reactions
+
+These loops show the approved design. The [firmware in this repository](src/display.h) renders the seven expressions and an amber arc with a count. The full amber ring has been tested on an ESP32 prototype. The remaining ring colors are simulated. [Watch the complete tour](docs/reactions/tour.gif).
+
+| Preview | What happened | What you see |
+| --- | --- | --- |
+| <img src="docs/reactions/idle.gif" width="136" alt="Upright eyes drift and blink against black"> | **Idle**<br>No current activity | The eyes look around and blink. The rim stays dark. |
+| <img src="docs/reactions/thinking.gif" width="136" alt="Uneven eyes tilt as a lilac ring slowly brightens and dims"> | **Thinking**<br>Codex is considering the next step | A curious tilt accompanies a slow lilac pulse every 5.1 seconds. |
+| <img src="docs/reactions/working.gif" width="136" alt="Focused eyes look up and to the side inside a blue ring"> | **Working**<br>A tool is running | The gaze shifts off center. The blue ring pulses every 3.1 seconds. |
+| <img src="docs/reactions/needs-you.gif" width="136" alt="Two round, still eyes with a repeating amber pulse"> | **Needs you**<br>A chat needs a reply or permission | Both eyes open wide and hold still. Amber pulses every 3.8 seconds until the queue clears. Tap to review the request. |
+| <img src="docs/reactions/blocked.gif" width="136" alt="One eye narrows as the coral ring pulses twice"> | **Blocked**<br>Codex reports an error | One eye narrows. Two quick coral pulses are followed by a pause. Check the affected chat for the error. |
+| <img src="docs/reactions/finished.gif" width="136" alt="Smiling eyes and a single light green glow that fades to black"> | **Finished**<br>A turn completed | The eyes smile. A single light green glow fades over about three seconds. The face returns to the current activity. |
+| <img src="docs/reactions/stopped.gif" width="136" alt="Lowered eyelids with a silver ring fading away"> | **Stopped**<br>A turn was interrupted | The eyelids lower and the silver ring fades over about two seconds. There is no completion smile. |
+
+The GIFs repeat for comparison. Finished and Stopped play once per event. A completion means Codex finished a turn. Check the result in the chat to see whether tests passed or a change shipped.
+
+## When several chats are active
+
+The dial shows one expression at a time. A waiting request takes priority over an error, followed by tool use and thinking. A brief completion smile can interrupt ordinary work. It never covers a request or an error.
+
+For example, if one chat is running tests and a second asks for permission, the face switches from blue to amber. A third chat finishing leaves the amber ring in place. Once you answer the request, the dial returns to blue if the tests are still running.
+
+The [amber comparison](docs/amber-pulse.gif) shows how the design communicates queue size. Only the number of chats waiting for input changes the brightness. The dial makes no judgment about urgency or risk.
+
+| Waiting chats | Peak color level | Behavior |
+| --- | --- | --- |
+| 0 | Off | Amber fades out over 550 ms. |
+| 1 | 56% | A soft pulse signals the first request. |
+| 2 | 78% | The rim brightens without changing pace. |
+| 3 or more | 100% | Brightness stays capped. Tap for the exact count. |
+
+These percentages describe the programmed color values. Perceived brightness depends on the panel and ambient light. The ring has a 3 px core with a faint inward glow. Changes in queue size preserve the 3.8-second rhythm.
+
+## From a glance to a decision
+
+Tap the eyes to open the first waiting request or, when the queue is empty, the active list. Swipe up for all agents or left for recent chats. Swipe down when nothing is waiting to preview an expression. Opening a request leaves the decision to a separate, labeled action. A new request leaves the one you are reading in place.
+
+On the **amber prototype**, hold the eyes for one second with an empty queue to compare the three brightness levels. Tap to stop early. A real request interrupts the preview. The preview never creates a chat or sends a Mac action.
+
+The [offline simulator](simulator/watch.html) uses the firmware’s C++ layout, glyphs and hit testing with sample chats. It has no USB access. The physical dial has a round 240 × 240 display and no Digital Crown, so touch handles navigation and decisions.
+
+## Eye movement and attribution
 
 The seven poses follow Noodle Duo’s `AgentCharacter` at `48d34f3c9`. Welcoming, curious, focused and happy expressions use subtle gaze drift and a 180 ms blink. Review, concerned and resting hold still. The spherical eye projection and pose parameters adapt Bloub by Jérémy Perret under its [MIT license](licenses/bloub-MIT.txt).
 

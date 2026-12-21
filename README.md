@@ -2,19 +2,29 @@
 
 A round touchscreen for tracking OpenAI Codex agents across projects. The eyes on a Waveshare ESP32-S3 follow activity on your Mac. When an agent needs you, tap the eyes to open its request.
 
-![Smart Attention simulator showing a completion smile, two requests arriving, a one-time approval and a deferral](docs/smart-attention.gif)
+## The agent’s design language
 
-*Smart Attention simulation with sample chats. The standard USB bridge supports Open on Mac and Later. Allow once and Deny require the optional permission hook.*
+The whole dial is the face. The eyes show what the agent is doing. A thin ring at the edge tells you whether to look closer. When a job finishes, the eyes smile and the ring glows light green once. When a chat needs a reply, the eyes stay wide and amber keeps pulsing.
 
-## Amber ring preview
+![Simulation of all seven expressions, from a quiet blink through thinking, working, waiting for input, an error, an interruption and a completion smile](docs/reactions/tour.gif)
+
+[See each reaction, its timing and how the dial handles several chats](WATCH-DESIGN.md#seven-reactions).
+
+**Preview status.** The firmware in this repository has all seven eye expressions and shows an amber arc and count for waiting chats. The full amber ring has also run on an ESP32 prototype. The other ring colors are design simulations.
+
+### Amber ring preview
 
 ![Three simulated dials with the same white eyes and progressively brighter amber rings for one, two, and three or more waiting requests](docs/amber-pulse.gif)
 
-Each pulse takes 3.8 seconds. The ring gets brighter as more chats need a reply, reaching its peak at three. When the queue clears, the ring fades away.
+The pulse stays at 3.8 seconds. One waiting chat gives a soft glow, two make it brighter, and three or more reach full brightness. Tap the eyes to see the oldest waiting request and your place in the queue.
 
 ## Try it without hardware
 
-Clone the repo and open [simulator/watch.html](simulator/watch.html) locally. On macOS, run `open simulator/watch.html`. Press **Play demo** for the sequence above, or tap the eyes and press **+ New request** while reading. The current request stays put as the counter changes. The offline preview shares the firmware's C++ renderer and touch logic. It never connects to Codex.
+![Smart Attention simulator showing a completion smile, two requests arriving, a one-time approval and a deferral](docs/smart-attention.gif)
+
+Clone the repo and open [simulator/watch.html](simulator/watch.html) locally. On macOS, run `open simulator/watch.html`. Press **Play demo** for the request sequence above, or tap the eyes and press **+ New request** while reading. The current request stays put as the counter changes.
+
+This offline simulator uses sample chats and the firmware's C++ renderer and touch logic. It never connects to Codex. On hardware, the standard USB bridge supports **Open on Mac** and **Later**. **Allow once** and **Deny** require the optional permission hook.
 
 ## Using the dial
 
@@ -27,7 +37,7 @@ Clone the repo and open [simulator/watch.html](simulator/watch.html) locally. On
 | Tap **Open on Mac** | Ask macOS to open the selected chat in Codex. Finish the decision there. |
 | Swipe right or tap the chevron | Go back. Swipe left from the eyes to see up to 12 recent chats. |
 
-The eyes blink at idle, focus during tool use and briefly smile when a chat finishes. An amber arc and count take priority while an agent is waiting. [Design notes and usability checks](WATCH-DESIGN.md) cover the circular touch targets.
+Swipe down from the eyes when no requests are waiting to preview an expression. The [design guide](WATCH-DESIGN.md) covers the face, circular touch targets and usability checks.
 
 ## Live agents over USB
 
@@ -55,7 +65,7 @@ USB carries short project and chat labels, a session key, a state and a progress
 
 ## Rebuilding the preview
 
-Run `python3 simulator/watch/build.py` with Clang targeting wasm32 and wasm-ld. To regenerate the README animation from sample data, run `make demo-gif` with Node.js, NumPy, Pillow, fonttools and brotli installed. The recorder checks the screen transitions as it runs. Earlier [request](simulator/index.html) and [dial](simulator/dial.html) concepts are preserved separately.
+Run `python3 simulator/watch/build.py` with Clang targeting wasm32 and wasm-ld. To regenerate [Smart Attention](docs/smart-attention.gif) from sample data, run `make demo-gif` with Node.js, NumPy, Pillow, fonttools and brotli installed. The recorder checks the screen transitions as it runs. The [reaction GIFs](docs/reactions/) and [amber comparison](docs/amber-pulse.gif) are separate design assets. Earlier [request](simulator/index.html) and [dial](simulator/dial.html) concepts are preserved separately.
 
 ## Build and verify
 
