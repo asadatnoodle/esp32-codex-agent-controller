@@ -35,3 +35,9 @@ device-check:
 update: test
 	@test -n "$(PORT)" || (echo 'Set PORT to the dial serial port'; exit 1)
 	.venv/bin/python scripts/update.py "$(PORT)"
+
+.PHONY: demo-gif
+demo-gif:
+	python3 simulator/watch/build.py
+	node simulator/watch/record.cjs > .tools/record.jsonl
+	python3 simulator/watch/animate.py

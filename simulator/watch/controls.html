@@ -5,7 +5,7 @@
   <canvas class="dust" aria-hidden="true" width="900" height="620"></canvas><div class="sun"></div>
   <span class="demo">Sample data</span>
   <button type="button" class="control corner">+ New request</button>
-  <button type="button" class="control play">↺ Restart</button>
+  <div class="play"><button type="button" class="control tour">Play demo</button><button type="button" class="control reset" aria-label="Restart simulation">↺</button></div>
 </div>
 <div class="caption" role="status" aria-live="polite"><span></span></div>
 <style>
@@ -14,6 +14,11 @@
 #agent-wheel .corner:disabled{opacity:.56}
 #agent-wheel .lcd{background:black}
 #agent-wheel .desk{overflow:clip}
+#agent-wheel .play{display:flex;gap:6px}
+#agent-wheel .control.reset{width:42px;justify-content:center;font-size:19px;padding:0}
+#agent-wheel .desk{height:clamp(424px,78cqw,570px)}
+@container(max-width:575px){#agent-wheel .desk{height:clamp(424px,115cqw,530px)}}
+@container(max-width:355px){#agent-wheel .control{font-size:12px;padding:7px 9px}}
 #agent-wheel .plane{font-size:clamp(2.85px,.62cqw,4.44px)}
 @container (max-width:575px){#agent-wheel .plane{font-size:clamp(2.8px,.86cqw,3.77px)}}
 </style>
@@ -47,16 +52,22 @@ const hints=[
  'Tap the eyes for agents. Swipe left for recent chats.',
  'Tap a row for details. Tap the header to filter by project or attention.',
  'Swipe up for projects. Tap a filter to apply it.',
- 'Swipe between agents. Open on Mac is disabled in this offline preview.'
+ 'Swipe between agents. Mac handoffs are simulated.',
+ 'Choose Allow once or More. Swipe up to switch requests.',
+ 'Later keeps this request in the queue. All actions are simulated.',
+ 'Tap the button to continue. All actions are simulated.'
 ];
 function draw(){
  ui.draw();
  const page=ui.page();
- message.textContent=hints[page];
- canvas.setAttribute('aria-label',['Home','Agents','Filters','Chat'][page]+'. '+hints[page]);
+ message.textContent=!page&&ui.waiting()?'Tap the eyes for the oldest request. Swipe up for all agents.':hints[page];
+ canvas.setAttribute('aria-label',['Home','Agents','Filters','Chat','Request','Options','Result'][page]+'. '+message.textContent);
  $('.corner').disabled=!ui.remaining()
 }
-let active=null,quiet=0;
+let active=null,quiet=0,timers=[];
+function stop(){
+ timers.forEach(clearTimeout);timers=[];$('.tour').textContent='Play demo';
+}
 function run(t,x=0,y=0){
  const old=ui.page();
  ui.input(t,x,y);
@@ -74,6 +85,7 @@ function point(e){
 }
 canvas.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0)return;
+ stop();
  const [x,y]=point(e);
  active={x,y,id:e.pointerId,code:ui.target(x,y)};
  canvas.setPointerCapture(e.pointerId);ui.press(active.code);draw()
@@ -96,19 +108,30 @@ canvas.onpointerup=e=>{
 };
 canvas.onlostpointercapture=canvas.onpointercancel=()=>{if(active){active=null;ui.press(0);draw()}};
 canvas.onwheel=e=>{
-
+ stop();
  e.preventDefault();
  if(performance.now()<quiet||Math.abs(e.deltaY)<1)return;
  quiet=performance.now()+240;run(1,0,Math.sign(e.deltaY))
 };
 canvas.onkeydown=e=>{
+ stop();
  if(ui.page()===0 && (e.key==='Enter'||e.key===' ')){e.preventDefault();run(0,120,120);return}
  if(['ArrowUp','ArrowDown','Escape','ArrowLeft'].includes(e.key)){
   e.preventDefault();if(e.key==='Escape'||e.key==='ArrowLeft')run(2);else run(1,0,e.key==='ArrowDown'?1:-1)
  }
 };
-$('.corner').onclick=()=>run(3);
-$('.play').onclick=()=>run(4);
+$('.corner').onclick=()=>{stop();run(3)};
+$('.reset').onclick=()=>{stop();run(4)};
+$('.tour').onclick=()=>{
+ if(timers.length){stop();return}
+ $('.tour').textContent='Stop demo';
+ run(6);
+ for(const [ms,t,x,y] of [[2100,7],[4800,3],[6800,0,120,120],[9000,3],[11400,0,120,158],
+    [13600,0,120,182],[15700,0,120,201],[17800,0,120,143],[19900,0,120,182]]){
+   timers.push(setTimeout(()=>run(t,x,y),ms));
+ }
+ timers.push(setTimeout(stop,20100));
+};
 ui.__wasm_call_ctors();ui.init();ui.tick(0,reduce?0:1);draw();
 function frame(ms){
  if(!document.hidden)ui.tick(ms,reduce?0:1);

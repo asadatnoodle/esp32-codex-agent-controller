@@ -16,6 +16,8 @@ String line;
 Roster pending;
 int expected=-1;
 bool overflow=false;
+Dial::Decision pendingAction=Dial::NoDecision;
+int pendingKey=0;
 
 void IRAM_ATTR touched(){interrupted=true;}
 bool readTouch(uint8_t reg,uint8_t *buf,size_t n){
@@ -25,7 +27,7 @@ bool readTouch(uint8_t reg,uint8_t *buf,size_t n){
   return true;
 }
 void status(){
-  Serial.printf("DIAL 1 screen=%s selected=%d touch=%02x slot=%s roster=2 live=%d phase=%d active=%d waiting=%d rows=%d total=%d uptime=%lu\n",
+  Serial.printf("DIAL 1 screen=%s selected=%d touch=%02x slot=%s roster=2 attention=1 live=%d phase=%d active=%d waiting=%d rows=%d total=%d uptime=%lu\n",
     screens[d.page],d.selected,chip,esp_ota_get_running_partition()->label,d.connected,int(ui.animator.phase),
     d.data.active,d.data.waiting,d.length(),d.data.count,millis());
 }
@@ -38,9 +40,12 @@ void gesture(int x,int y,int dx,int dy,bool physical){
   else if(dx<=-32 && (d.page==Agents || d.page==Face))d.browse(Dial::Recent);
   else if((!physical || !cancelled) && dx*dx+dy*dy<18*18 && d.target(x,y)==d.target(x+dx,y+dy)){
     int index=d.tap(x,y);
-    if(index>0 && physical && d.connected){
-      Serial.printf("OPEN %d\n",index);
-      ui.feedback="Opening...";feedbackAt=millis();
+    if(index>0 && physical && d.connected && !pendingKey){
+      pendingKey=index;pendingAction=d.send;feedbackAt=millis();
+      if(d.send==Dial::HandOff)Serial.printf("OPEN %d\n",index);
+      else Serial.printf("DECIDE %d %s\n",index,d.send==Dial::Allow?"allow":"deny");
+      if(d.page==Detail)ui.feedback="Opening...";
+      else d.receipt(Dial::Sending);
     }
   }
   refresh();
@@ -83,7 +88,7 @@ void pollTouch(){
   lastContact=now;
 }
 void offline(){
-  expected=-1;pending.clear();d.disconnect();ui.feedback="";
+  expected=-1;pending.clear();d.disconnect();ui.feedback="";pendingKey=0;
   if(pressing)cancelled=true;
   ui.draw();
 }
@@ -91,7 +96,7 @@ void serialCommand(const String &s){
   int x,y,dx,dy;
   if(s=="STATUS")status();
   else if(s=="OFFLINE")offline();
-  else if(s=="RESET"){d.back();d.back();refresh();}
+  else if(s=="RESET"){d.browse();d.back();refresh();}
   else if(s=="FRAME"){
     Serial.println("RGB565 240 240");
     Serial.write((const uint8_t*)ui.fb.getPointer(),240*240*2);
@@ -114,7 +119,7 @@ void serialCommand(const String &s){
   }else if(s=="COMMIT"){
     if(expected<0 || pending.count!=expected){Serial.println("ERROR");return;}
     // Don't allow a new ordering to redirect an in-flight touch.
-    if(pressing && d.page!=Face)cancelled=true;
+    if(pressing){cancelled=true;ui.pressed=Dial::None;}
     int previous=d.selected;
     d.install(pending);expected=-1;pending.clear();heartbeat=millis();
     if(previous!=d.selected)ui.feedback="";
@@ -123,9 +128,15 @@ void serialCommand(const String &s){
   }else if(s=="BEAT"){
     if(d.connected){heartbeat=millis();Serial.println("ALIVE");}
     else Serial.println("RESYNC");
-  }else if(s=="OPENED" || s=="FAILED"){
-    ui.feedback=s=="OPENED"?"Sent to Mac":"Try again";feedbackAt=millis();
-    if(d.page==Detail)ui.draw();
+  }else if(pendingKey && ((pendingAction==Dial::HandOff && (s=="OPENED" || s=="FAILED")) ||
+           (pendingAction!=Dial::HandOff && (s==String("SENT ")+pendingKey || s==String("MISSED ")+pendingKey)))){
+    bool ok=s=="OPENED" || s.startsWith("SENT ");
+    if(d.selected==pendingKey){
+      if(d.page==Receipt && d.result==Dial::Sending)d.receipt(ok?pendingAction:Dial::Expired);
+      else if(d.page==Detail){ui.feedback=ok?"Sent to Mac":"Try again";feedbackAt=millis();}
+      ui.draw();
+    }
+    pendingKey=0;
   }
 }
 }
@@ -154,6 +165,10 @@ void loop(){
     else if(c!='\r'){if(line.length()<238)line+=c;else overflow=true;}
   }
   if(d.connected && millis()-heartbeat>8000)offline();
+  if(pendingKey && millis()-feedbackAt>6000){
+    pendingKey=0;
+    if(d.page==Receipt && d.result==Dial::Sending){d.receipt(Dial::Expired);ui.draw();}
+  }
   if(ui.feedback.length() && millis()-feedbackAt>2200){
     ui.feedback="";if(d.page==Detail)ui.draw();
   }

@@ -6,7 +6,7 @@ The first question at a glance is **who needs me?** The second is **what would h
 
 ## The dial is the face
 
-The entire screen is the face. Tap or swipe up for live agents. Swipe left for recent chats or down to preview an expression. The eyes follow local Codex Desktop events. When disconnected, the browser explains how to reconnect. Sample agents are confined to the offline simulator.
+The entire screen is the face. Tap to open the first waiting request or the active list. Swipe up for all agents. Swipe left for recent chats or down to preview an expression. The eyes follow local Codex Desktop events. When disconnected, the browser explains how to reconnect. Sample agents are confined to the offline simulator.
 
 The seven poses follow Noodle Duo’s `AgentCharacter` at `48d34f3c9`. Welcoming, curious, focused and happy expressions use subtle gaze drift and a 180 ms blink. Review, concerned and resting hold still. The spherical eye projection and pose parameters adapt Bloub by Jérémy Perret under its [MIT license](licenses/bloub-MIT.txt).
 
@@ -17,7 +17,7 @@ The seven poses follow Noodle Duo’s `AgentCharacter` at `48d34f3c9`. Welcoming
 | [Designing for watchOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-watchos/) | A tap shows active work. Requests for input come first. An incoming change leaves the selected chat open while it remains available. |
 | [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables) | Tap a row to see the project, task and progress. Vertical swipes scroll lists and move between details. The right arc shows position. |
 | [Gestures](https://developer.apple.com/design/human-interface-guidelines/gestures) | A right swipe or the upper-left chevron goes back. A drag cannot open a Mac chat. |
-| [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) | The header switches filters. Only the explicit Open on Mac action requests a handoff. |
+| [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) | The header switches filters. Open on Mac requests a handoff. Only an eligible live permission hook adds Allow once and Deny. |
 | [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) | Labels accompany color. Rows follow the curved display. Long titles and summaries can truncate. |
 
 ## Physical size and limits
@@ -34,7 +34,7 @@ The layout tests in `tests/dial.cpp` check rounded corners against the safe radi
 
 ## Usability checks
 
-1. Tap the eyes and choose an active agent. Verify the project and activity against Codex on the Mac.
+1. Swipe up from the eyes and choose an active agent. Verify the project and activity against Codex on the Mac.
 2. When multiple agents are working, open the count menu and scroll to a project. Only its active agents should appear.
 3. Review Needs you. An empty list should say All clear. Return to All agents.
 4. Change the activity of another chat while reading a detail and confirm the selected chat stays put.

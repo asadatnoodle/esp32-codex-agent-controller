@@ -22,6 +22,8 @@ constexpr Frame featured={120,123,208,56}, inbox={77,179,78,44}, agents={163,179
 constexpr Frame rows[]={{120,93,202,44},{120,143,204,44},{120,193,130,44}};
 constexpr Frame choices[]={{120,93,184,44},{120,143,184,44},{120,193,130,44}};
 constexpr Frame open={120,186,144,44};
+constexpr Frame count={171,47,36,36}, primary={120,158,164,40},
+                more={120,201,104,36}, proceed={120,182,132,42};
 constexpr Frame action={120,162,178,48}, home={120,207,90,30};
 // Grow downwards so the return target stays clear of the primary action.
 constexpr Frame homeTouch={home.x,home.y+4,home.w+18,44};

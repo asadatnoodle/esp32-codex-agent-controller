@@ -7,13 +7,16 @@ import os
 from pathlib import Path
 import sqlite3
 import re
+import secrets
 import unicodedata
 import time
 
 if __package__:
     from .bridge import open_known
+    from .permission import Inbox, COMMAND, address
 else:
     from bridge import open_known
+    from permission import Inbox, COMMAND, address
 
 import serial
 from serial.tools.list_ports import comports
@@ -261,8 +264,10 @@ def find_port(serial_number):
 
 class Link:
     """Atomic snapshots. Device keys identify a chat, never its changing list position."""
-    def __init__(self, usb):
+    def __init__(self, usb, inbox=None):
         self.usb = usb
+        self.inbox = inbox
+        self.decisions = {}
         self.ids = {}
         self.next_key = 1
         self.allowed = {}
@@ -282,8 +287,19 @@ class Link:
         raise OSError("Dial did not acknowledge status")
 
     def handle(self, line):
+        match = re.fullmatch(r"DECIDE ([1-9][0-9]{0,9}) (allow|deny)", line)
+        if match:
+            key, decision = match.groups()
+            ident = self.allowed.get(key)
+            token = self.decisions.pop(key, None)
+            ok = (token is not None and self.inbox.pending.get(ident) is token
+                  and self.inbox.finish(ident, decision))
+            self.usb.write((("SENT " if ok else "MISSED ")+key+"\n").encode())
+            return
         if line.startswith("OPEN "):
             ident = self.allowed.get(line[5:])
+            if self.decisions.pop(line[5:], None) is not None:
+                self.inbox.finish(ident, "pass")
             try:
                 ok = ident is not None and open_known(ident, self.ids)
             except (OSError, ValueError, TimeoutError):
@@ -296,27 +312,50 @@ class Link:
                 hello = self.command("STATUS", "DIAL 1 ", .65)
                 if "roster=2" not in hello or "slot=app1" not in hello:
                     raise RuntimeError("This board needs the live agent firmware")
+                if self.inbox and "attention=1" not in hello:
+                    raise RuntimeError("Update the firmware before enabling decisions")
                 return
             except OSError:
                 continue
         raise OSError("Dial not ready")
 
     def sync(self, state, agents):
+        pending = {}
+        if self.inbox:
+            active_ids = {a.ident for a in agents if a.phase in ("working","thinking","review","blocked")}
+            self.inbox.poll(active_ids)
+            # A physical response may arrive while a roster is being sent.
+            # Keep this snapshot coherent, but validate against the live inbox in handle().
+            pending = dict(self.inbox.pending)
+            if pending:
+                agents = tuple(Agent(a.ident, a.project, "Run command?", "permission", self.inbox.command)
+                               if a.ident in pending else a for a in agents)
+                state = ("review", state[1], sum(a.phase in ("review","permission") for a in agents))
         phase, active, waiting = state
-        if (state, agents) == self.last:
+        snapshot = (state, agents, tuple(pending.items()))
+        if snapshot == self.last:
             if time.monotonic()-self.sent > 2:
                 self.command("BEAT", "ALIVE")
                 self.sent = time.monotonic()
             return
-        ids = {}
+        ids, decisions = {}, {}
         self.command(f"BEGIN {PHASES.index(phase)} {len(agents)}", "READY")
         for agent in agents:
             key = self.ids.get(agent.ident)
+            if agent.phase=="permission":
+                token = pending[agent.ident]
+                if self.decisions.get(str(key)) is not token:
+                    key = secrets.randbelow(1000000000)+1000000000
+                    while key in self.ids.values() or key in ids.values():
+                        key = secrets.randbelow(1000000000)+1000000000
+                decisions[str(key)] = token
+            elif str(key) in self.decisions or (key and key>=1000000000):
+                key = None
             if key is None:
                 key = self.next_key
                 self.next_key += 1
             ids[agent.ident] = key
-            status = (PHASES+("failed",)).index(agent.phase)
+            status = (PHASES+("failed","permission")).index(agent.phase)
             row = f"ROW {key} {status}\t{agent.project}\t{agent.title}\t{agent.activity}"
             if self.command(row, "ROW OK ") != f"ROW OK {key}":
                 raise OSError("Row not acknowledged")
@@ -324,15 +363,17 @@ class Link:
         if ack != f"SYNC {PHASES.index(phase)} {active} {waiting} {len(agents)}":
             raise OSError("Unexpected roster counts")
         self.ids = ids
+        self.decisions = decisions
         self.allowed = {str(key):ident for ident,key in ids.items()}
-        self.last, self.sent = (state, agents), time.monotonic()
+        self.last, self.sent = snapshot, time.monotonic()
         print(f"Dial confirmed {phase} | {active} active | {waiting} waiting | {len(agents)} synced", flush=True)
 
 
-def stream(usb, desktop):
-    link = Link(usb)
-    link.handshake()
+def stream(usb, desktop, command=None):
+    inbox = Inbox(desktop.cwd, command, address()) if command else None
+    link = Link(usb, inbox)
     try:
+        link.handshake()
         while True:
             state = desktop.sample(time.time())
             link.sync(state, desktop.agents)
@@ -340,6 +381,8 @@ def stream(usb, desktop):
             while time.monotonic()<deadline:
                 link.handle(usb.read_until(b"\n", 256).decode("ascii", "replace").strip())
     finally:
+        if inbox:
+            inbox.close()
         if usb.is_open:
             try:
                 usb.write(b"OFFLINE\n")
@@ -352,7 +395,11 @@ def main():
     parser.add_argument("--serial", help="Follow only this USB serial number")
     parser.add_argument("--once", "--list-only", action="store_true", help="Print activity counts without opening USB")
     parser.add_argument("--cwd", help="Only include chats in this working directory")
+    parser.add_argument("--decision-command", help="Opt in to a matching local PermissionRequest hook")
     args = parser.parse_args()
+    if args.decision_command and (not args.serial or not args.cwd or len(args.decision_command)>14
+                                  or not COMMAND.fullmatch(args.decision_command)):
+        parser.error("Decisions require --serial, --cwd and a literal command of up to 14 characters")
     desktop = Desktop(Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex"), args.cwd)
     if args.once:
         print(*desktop.sample(time.time()))
@@ -362,7 +409,7 @@ def main():
         try:
             with serial.Serial(find_port(args.serial), 115200, timeout=.12,
                                write_timeout=1, exclusive=True) as usb:
-                stream(usb, desktop)
+                stream(usb, desktop, args.decision_command)
         except (OSError, sqlite3.OperationalError) as exc:
             error = type(exc).__name__
             if previous_error != error:

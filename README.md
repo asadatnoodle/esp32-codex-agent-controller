@@ -1,39 +1,55 @@
-# asad-esp32
+# ESP32 Codex Agent Controller
 
-Personal project for the Waveshare ESP32-S3-Touch-LCD-1.28. The round touchscreen shows live Codex Desktop activity over USB. Tap the eyes to browse real agents across projects. The board has no sample tasks.
+A round touchscreen for tracking OpenAI Codex agents across projects. The eyes on a Waveshare ESP32-S3 follow activity on your Mac. When an agent needs you, tap the eyes to open its request.
 
-## Watch-style preview
+![Smart Attention simulator showing a completion smile, two requests arriving, a one-time approval and a deferral](docs/smart-attention.gif)
 
-Open [simulator/watch.html](simulator/watch.html) locally. This standalone preview shares the new firmware's rendering and touch logic. Sample chat titles and simulated handoffs keep it independent of USB. [Design notes and usability checks](WATCH-DESIGN.md) explain the watchOS adaptations. Rebuild the preview with `python3 simulator/watch/build.py` using Clang with a wasm32 target and wasm-ld. The earlier browser concept remains in `simulator/index.html`.
+*Smart Attention simulation with sample chats. The standard USB bridge supports Open on Mac and Later. Allow once and Deny require the optional permission hook.*
+
+## Try it without hardware
+
+Clone the repo and open [simulator/watch.html](simulator/watch.html) locally. On macOS, run `open simulator/watch.html`. Press **Play demo** for the sequence above, or tap the eyes and press **+ New request** while reading. The current request stays put as the counter changes. The offline preview shares the firmware's C++ renderer and touch logic. It never connects to Codex.
+
+## Using the dial
+
+| Gesture | What happens |
+| --- | --- |
+| Tap the eyes | Open the first waiting request. With an empty queue, see all active agents. |
+| Swipe up from home | Browse all agents, even when someone is waiting. Tap the header to filter by project, Needs you or Recent. |
+| Tap the request counter or swipe vertically | Move between waiting chats. A new arrival leaves the current chat in place. |
+| Tap **Later** | Move the request to the back of the local queue. Codex still needs a response. |
+| Tap **Open on Mac** | Ask macOS to open the selected chat in Codex. Finish the decision there. |
+| Swipe right or tap the chevron | Go back. Swipe left from the eyes to see up to 12 recent chats. |
+
+The eyes blink at idle, focus during tool use and briefly smile when a chat finishes. An amber arc and count take priority while an agent is waiting. [Design notes and usability checks](WATCH-DESIGN.md) cover the circular touch targets.
 
 ## Live agents over USB
 
-Connect the board and run `make live` from this folder. The bridge follows local Codex Desktop chats, subagents and automations. For a specific dial use `.venv/bin/python scripts/live.py --serial SERIAL_NUMBER`. Add `--cwd .` to limit it to this workspace. The `--once` flag prints counts without opening USB. `make bridge` uses the same implementation.
+Use macOS, Codex Desktop, uv and the Waveshare ESP32-S3-Touch-LCD-1.28. For a dial **already running this firmware**, connect the USB cable and run the following from the repo root.
 
-- **Tap the eyes** or swipe up for active agents. The count includes agents waiting on you. Requests come first, followed by errors, then other work. Each row shows a chat name or agent nickname, its project and state. A single agent also shows a progress summary beneath its row.
-- **Tap the count** to choose All agents, Needs you or Recent. Swipe up in the filter menu to see active projects. Swipe left from the eyes for up to 12 recent inactive chats. The list will be empty if no work matches.
-- **Tap a row** for the latest recorded activity and swipe vertically between details. Each detail follows the same chat across reorderings. The device cancels a pending tap when the list changes. Swipe right or tap the chevron to go back.
-- **Open on Mac** asks macOS to open that chat in Codex. It requires a physical tap and uses a local allowlist. The device cannot approve, deny, send a prompt or execute commands. Complete decisions in Codex.
-- **Disconnecting** clears the roster from memory when the bridge exits or after eight seconds without updates. The bridge retries after USB interruptions while it is running. Stop it with Ctrl-C before updating firmware or running device checks. No login item is installed.
+```sh
+make setup
+make ports
+make live
+```
 
-## How activity is read
+The bridge follows local Desktop chats, subagents and automations. Use `.venv/bin/python scripts/live.py --serial SERIAL_NUMBER` to select one dial. Add `--cwd .` to follow only this folder or `--once` to print counts without opening USB. The bridge retries after USB interruptions. Stop it with Ctrl-C before updating or testing the board.
 
-The bridge opens the local `state_5.sqlite` index in read-only mode, then follows session files under Codex’s sessions directory. It checks approximately every 400 ms and considers up to 96 recently updated, non-archived Desktop sessions, excluding internal approval reviewers. The initial read uses the last 2 MiB of each file. The state format is version dependent. A quiet session expires after 20 minutes. Remote-only work and requests that Codex does not log are invisible.
+**New board?** The included updater only works on a board with the expected partition table and an existing app1 installation. Back up your own board first. This repository does not provide a first-install flasher. A standard PlatformIO upload can overwrite the factory demo.
 
-The eyes blink at idle. They tilt between tool calls and focus during tool work. A recorded question or approval request widens them. They show concern on an error, smile after completion and rest after an interruption. Work elsewhere takes priority over the brief completion reaction.
+### Optional physical approvals
 
-The USB payload contains short project and chat labels, a session-local numeric key, a state and a shortened Codex progress label. If that label is unavailable, the bridge uses the last recorded action type or a general status. Chat IDs stay on the Mac. Raw messages, reasoning, commands and tool outputs are excluded. Project names fall back to the working folder. Long labels are shortened for the circular display. Treat the dial as a private display.
+The default bridge observes Desktop activity and opens chats on a physical tap. It leaves permissions to Codex. The experimental [PermissionRequest adapter](docs/permissions.md) can show **Allow once** and **More → Deny** for one explicitly configured shell command in one trusted folder. The simulated GIF uses friendly example questions. An eligible live request shows the literal command. No hook is installed by setup.
 
-## Try the simulator
+### Privacy and coverage
 
-Open [simulator/index.html](simulator/index.html) locally in a browser. On macOS, run `open simulator/index.html` after cloning. No server, account, or board is required. All projects, requests, and outcomes are examples.
+The Mac reads the local `state_5.sqlite` index in read-only mode and tails Codex session files. It checks roughly every 400 ms and considers up to 96 recently updated, non-archived Desktop sessions. It reads up to 2 MiB per file on first use. A quiet session expires after 20 minutes. Desktop storage formats can change. Remote-only work and unlogged requests may be missing.
 
-1. Start with Duo / Checkout tests. Press **New request** to see the count change while the current question stays put.
-2. **Allow once** runs one simulated test job. **More** offers **Later**, **Open on Mac**, and **Deny**. The Mac handoff is simulated and leaves the request pending.
-3. **Next request** opens the next non-deferred item. Try **Retry** on Product sync or choose what happens when the watch locks in SAEE Rounds.
-4. Tap the count to return home. Open **Inbox** for pending requests or **Agents** for the current project. Scroll vertically, tap the middle task to open it, or tap the project name to switch projects.
+USB carries short project and chat labels, a session key, a state and a progress label or action type. Chat IDs, chat bodies, reasoning and tool outputs stay off the board. The optional approval path also displays the configured command. Treat labels as private. The dial clears the roster on disconnect or after eight seconds without updates.
 
-**Play demo** starts a guided run with fresh sample data. The [original dial concept](simulator/dial.html) is also included. Both simulations use Geist under the SIL Open Font License included in each file.
+## Rebuilding the preview
+
+Run `python3 simulator/watch/build.py` with Clang targeting wasm32 and wasm-ld. To regenerate the README animation from sample data, run `make demo-gif` with Node.js, NumPy, Pillow, fonttools and brotli installed. The recorder checks the screen transitions as it runs. Earlier [request](simulator/index.html) and [dial](simulator/dial.html) concepts are preserved separately.
 
 ## Build and verify
 
@@ -45,7 +61,7 @@ Run `make device-check PORT=/dev/cu.YOUR_PORT` to check the live agent list, det
 
 The generated text bitmaps in `src/glyphs.h` use Geist from the simulator under [SIL OFL 1.1](OFL.txt). Regenerate them with `python3 scripts/fonts.py` using Pillow, fonttools and brotli.
 
-## On this Mac
+## Development setup
 
 - `make setup` installs PlatformIO and Espressif esptool into a project-local Python 3.13 environment using uv. The first build downloads the compiler, Arduino core and TFT_eSPI.
 - `make ports` lists serial ports. The board uses a CH343 USB serial bridge (USB ID `1A86:55D3`). Close any serial monitor before accessing it with esptool.
@@ -53,7 +69,7 @@ The generated text bitmaps in `src/glyphs.h` use Geist from the simulator under 
 
 ## Board and factory demo
 
-The attached ESP32-S3 reported revision 0.2, two 240 MHz cores, a 40 MHz crystal, 2 MB embedded PSRAM and 16 MB quad flash. The project uses the factory partition boundaries, including two 3 MiB application slots. Each application must fit in one slot.
+The tested ESP32-S3 reported revision 0.2, two 240 MHz cores, a 40 MHz crystal, 2 MB embedded PSRAM and 16 MB quad flash. The project uses the factory partition boundaries, including two 3 MiB application slots. Each application must fit in one slot.
 
 The factory **Onboard parameter** page shows diagnostics. Flash size should show 16 MB. Battery voltage is meaningful with a compatible single-cell 3.7 V nominal battery connected. On USB alone, ignore this field. Gently tilt the board to see the X, Y and Z readings change. The wireless test counts nearby 2.4 GHz Wi-Fi networks and Bluetooth LE advertisements. Counts vary and scanning needs no credentials.
 

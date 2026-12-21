@@ -106,7 +106,7 @@ struct Display {
     fb.drawSmoothArc(120,120,116,114,a,a+span,white,bg,true);
   }
   Color accent(int status){
-    const Color colors[]={muted,blue,blue,gold,red,green,muted,red};
+    const Color colors[]={muted,blue,blue,gold,red,green,muted,red,gold};
     return colors[status];
   }
   void picker(){
@@ -142,7 +142,7 @@ struct Display {
           name=project;int count=0,needs=0;
           for(int j=0;j<d.data.count;j++){
             const auto &a=d.data.rows[j];
-            if(a.active() && same(a.project,project)){count++;needs+=a.status==Waiting;}
+            if(a.active() && same(a.project,project)){count++;needs+=a.needs();}
           }
           sub=String(count)+" active";
           if(needs){sub+=" / "+String(needs)+" waiting";ink=gold;}
@@ -153,7 +153,7 @@ struct Display {
         String state=labels[a.status];
         int available=r.w-26-width(state,smallFont)-width(" / ",smallFont);
         sub=available>=38?fit(a.project,smallFont,available)+" / "+state:state;
-        if(a.status==Waiting || a.status==Blocked)base=fb.alphaBlend(34,ink,panel);
+        if(a.needs() || a.status==Blocked)base=fb.alphaBlend(34,ink,panel);
       }
       Color fill=surface(base,Dial::Control(Dial::Row1+k));
       pill(r,fill);
@@ -180,6 +180,47 @@ struct Display {
     if(pos>=0)rail(pos,d.n);
   }
   eyes::Animator animator;
+  void attention(){
+    auto &a=d.data.rows[d.data.find(d.selected)];
+    backButton();
+    if(d.waiting>1){
+      int pos=d.rank(d.selected)+1;
+      String count=d.waiting<10?String(pos)+"/"+String(d.waiting):String(d.waiting);
+      button(count,layout::count,rgb(0x39270d),gold,Dial::Next);
+    }
+    text(d.page==Options?"More":a.project,120,47,bodyFont,white,bg,59);
+    if(d.page==Options){
+      button("Open on Mac",layout::choices[0],rgb(0x103956),blue,Dial::Row1);
+      button("Later",layout::choices[1],panel,white,Dial::Row2);
+      button("Deny",layout::choices[2],rgb(0x401819),red,Dial::Row3);
+      return;
+    }
+    text(a.title,120,77,smallFont,gold,bg,173);
+    bool canDecide=a.status==Permission;
+    wrap(a.activity,110,canDecide?boldFont:bodyFont,194,2,21);
+    button(feedback.length()?feedback:canDecide?"Allow once":"Open on Mac",layout::primary,
+           canDecide?rgb(0x174830):rgb(0x103956),canDecide?green:blue,Dial::Main);
+    button(canDecide?"More":"Later",layout::more,panel,white,Dial::More);
+  }
+  void receipt(){
+    const char *titles[]={"","Allowed once","Denied","Saved for later","Sent to Mac","Request closed","Sending..."};
+    const char *notes[]={"","Decision sent","Decision sent","Still in Needs you","Check Codex","Check Codex","Waiting for Mac"};
+    Color ink=d.result==Dial::Deny?red:d.result==Dial::Allow?green:blue;
+    fb.fillSmoothCircle(120,62,24,fb.alphaBlend(60,ink,bg),bg);
+    if(d.result==Dial::Allow){
+      fb.drawWideLine(108,62,116,70,4,ink,bg);fb.drawWideLine(116,70,132,53,4,ink,bg);
+    }else if(d.result==Dial::Deny){
+      fb.drawWideLine(111,53,129,71,4,ink,bg);fb.drawWideLine(129,53,111,71,4,ink,bg);
+    }else if(d.result==Dial::HandOff){
+      fb.drawRoundRect(106,52,29,19,3,ink);fb.drawFastHLine(113,74,15,ink);
+    }else{
+      fb.drawSmoothCircle(120,62,14,ink,bg);
+      fb.drawWideLine(120,53,120,62,2,ink,bg);fb.drawWideLine(120,62,126,66,2,ink,bg);
+    }
+    text(titles[d.result],120,110,boldFont);
+    text(notes[d.result],120,136,smallFont,muted);
+    if(d.result!=Dial::Sending)button(d.nextKey()?"Next request":"Back to eyes",layout::proceed,panel,white,Dial::Main);
+  }
   uint32_t now=0,lastFrame=0,reactionAt=0;
   bool showingFace=false,motion=true;
   eyes::Phase shown=eyes::Welcome;
@@ -190,7 +231,7 @@ struct Display {
     if(now-reactionAt>=2400)shown=d.reaction=eyes::Welcome;
     uint32_t elapsed=showingFace?now-lastFrame:0;
     // The live phase survives the 2.4 s demo preview and normal redraws.
-    eyes::Phase phase=d.connected && shown==eyes::Welcome ? d.data.phase : shown;
+    eyes::Phase phase=d.waiting?eyes::Review:d.connected && shown==eyes::Welcome ? d.data.phase : shown;
     animator.advance(pressed==Dial::Main?eyes::Curious:phase,now,elapsed>100?100:elapsed,motion);
     showingFace=true;lastFrame=now;
   }
@@ -202,7 +243,20 @@ struct Display {
     fb.fillSprite(bg);
     if(d.page!=Face)showingFace=false;
     switch(d.page){
-      case Face:updateEyes();eyes::paint(fb,animator.current,animator.lid);break;
+      case Face:
+        updateEyes();eyes::paint(fb,animator.current,animator.lid,d.waiting?-17:0);
+        if(d.waiting){
+          const Color amber=rgb(0xffb84c);
+          fb.drawSmoothArc(120,120,108,104,162,198,amber,bg,true);
+          String label=String(d.waiting)+(d.waiting==1?" needs you":" need you");
+          fb.fillSmoothCircle(114-width(label,bodyFont)/2,173,3,amber,bg);
+          text(label,126,173,bodyFont,amber);
+          fb.drawWideLine(110,216,120,211,2,muted,bg);
+          fb.drawWideLine(120,211,130,216,2,muted,bg);
+        }
+        break;
+      case Request:case Options:attention();break;
+      case Receipt:receipt();break;
       case Detail:detail();break;
       default:picker();
     }

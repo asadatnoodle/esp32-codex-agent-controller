@@ -48,7 +48,7 @@ inline float mag(float v){return v<0?-v:v;}
 // Project a rounded capsule in each eye's local tangent plane. Inverse mapping
 // keeps the lid squeeze vertical on the panel, even when the head is tilted.
 template<class Surface>
-void paint(Surface &fb,const Pose &p,float lid){
+void paint(Surface &fb,const Pose &p,float lid,int yOffset=0){
   Vec forward={0,0}, right={1,0}, down={0,1};
   rotate(forward,right,p.yaw);rotate(down,forward,p.pitch);rotate(right,down,p.roll);
   constexpr float scale=120.f/1.02f;
@@ -59,7 +59,7 @@ void paint(Surface &fb,const Pose &p,float lid){
     float k=.06f+.94f*(lid<eye.open?lid:eye.open);
     u.y*=k;v.y*=k;
     float inv=1.f/(u.x*v.y-u.y*v.x);
-    float cx=120+normal.x*scale, cy=120+normal.y*scale;
+    float cx=120+normal.x*scale, cy=120+yOffset+normal.y*scale;
     float w=eye.w*scale*.5f,h=eye.h*scale*.5f,r=w<h?w:h;
     float bx=mag(u.x)*w+mag(v.x)*h+1, by=mag(u.y)*w+mag(v.y)*h+1;
     for(int y=int(cy-by);y<=int(cy+by);++y){
