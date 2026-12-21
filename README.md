@@ -1,6 +1,21 @@
 # asad-esp32
 
-Personal project for the Waveshare ESP32-S3-Touch-LCD-1.28. The browser simulator explores controlling Codex from the round touchscreen. The firmware currently runs a separate hardware check. Neither connects to live Codex chats.
+Personal project for the Waveshare ESP32-S3-Touch-LCD-1.28. The round touchscreen runs a standalone request demo and a separate USB picker for real Codex chats on a Mac.
+
+## Use the dial
+
+- **Home** starts with three simulated requests. Tap Product sync to review the first one, Inbox for the queue, or Agents for all tasks in the selected project.
+- **Agents** remembers the selected task in each project. Swipe vertically or tap a neighboring task to change selection. Tap the center to inspect it. Tap the project name to change projects. Swipe right to go back.
+- **Requests** offer a primary action and More. Later sends the request to the back of the queue. Next skips deferred requests. A tap on the count takes you home. Demo actions, including the demo Mac handoff, never affect real chats.
+- Press and release **BOOT** during normal operation to add a sample interruption, up to three times. Hold for over a second and release to restart the demo. Keep BOOT released during power-up.
+
+## Mac chats over USB
+
+Run `make bridge` from this folder with Codex CLI and the desktop app installed and signed in on the Mac. Tap **Mac chats** at the top of Home, select a chat, then tap **Open on Mac**. This asks macOS to open the selected Codex link. The dial acknowledges dispatch to macOS and cannot confirm which window is visible.
+
+The bridge takes a snapshot of up to 12 recent unarchived chats using the local Codex app server. Only project basenames, simplified titles and chat IDs are sent to the dial. To limit the snapshot to this project, run `.venv/bin/python scripts/bridge.py --cwd .`. The device keeps titles in RAM and clears the list after 12 seconds without a heartbeat. Stop with Ctrl-C and restart to refresh the list or reconnect after unplugging. No login item is installed.
+
+Live approvals, retries, prompts and desktop activity tracking are outside this build. The bridge accepts only chat IDs from its snapshot. It never executes shell commands from the device.
 
 ## Try the simulator
 
@@ -13,9 +28,15 @@ Open [simulator/index.html](simulator/index.html) locally in a browser. On macOS
 
 **Play demo** starts a guided run with fresh sample data. The [original dial concept](simulator/dial.html) is also included. Both simulations use Geist under the SIL Open Font License included in each file.
 
-## Build the hardware check
+## Build and verify
 
-Run `make build` from this directory to compile the starter for the round screen. It writes files under `.pio/build/waveshare-round/` and leaves the board alone. The build works with the board unplugged once the toolchain is installed.
+Run `make setup` once and `make test` to compile the dial, test the navigation logic and check the bridge and update guards. `make build` compiles only. Build products go under `.pio/build/waveshare-round/`. These commands leave the board alone.
+
+Stop the bridge before using the serial port. For this board with the dial already in app1, use `make update PORT=/dev/cu.YOUR_PORT` to replace and verify only app1. The updater checks the expected partition table and both boot records. A standard PlatformIO upload can overwrite the factory app and bootloader. Avoid it on this board.
+
+Run `make device-check PORT=/dev/cu.YOUR_PORT` to inject a sample navigation sequence via USB and return to Home. This resets the demo. It does not check the physical glass. The optional `--frames` flag on `scripts/device_check.py` saves raw big-endian RGB565 frames in `.tools/`.
+
+The generated text bitmaps in `src/glyphs.h` use Geist from the simulator under [SIL OFL 1.1](OFL.txt). Regenerate them with `python3 scripts/fonts.py` using Pillow, fonttools and brotli.
 
 ## On this Mac
 
@@ -29,7 +50,7 @@ The attached ESP32-S3 reported revision 0.2, two 240 MHz cores, a 40 MHz crystal
 
 The factory **Onboard parameter** page shows diagnostics. Flash size should show 16 MB. Battery voltage is meaningful with a compatible single-cell 3.7 V nominal battery connected. On USB alone, ignore this field. Gently tilt the board to see the X, Y and Z readings change. The wireless test counts nearby 2.4 GHz Wi-Fi networks and Bluetooth LE advertisements. Counts vary and scanning needs no credentials.
 
-The starter in `src/main.cpp` is a separate hardware check. When uploaded, it draws a status screen and reports memory and I²C acknowledgements over UART at 115200 baud. An acknowledgement indicates that a controller responded. Touch tracking and sensor accuracy need separate tests.
+The dial uses the GC9A01 display over HSPI and a separate I²C touch driver. TFT_eSPI's optional SPI touch interface is unused. The serial protocol runs at 115200 baud.
 
 | Function | Connection |
 | --- | --- |
@@ -39,6 +60,8 @@ The starter in `src/main.cpp` is a separate hardware check. When uploaded, it dr
 | Battery sense | GPIO 1 with a 3:1 divider |
 
 ## Backup and recovery
+
+On this unit, app0 at `0x10000` contains the factory demo. The dial occupies app1 at `0x310000`. The factory boot record remains at `0xe000` and the second boot record at `0xf000` selects the dial. Preserve both application slots and the verified full backup before any recovery work.
 
 Keep `backups/` private. A full flash image can include device settings and credentials. Copy both `factory.bin` and `SHA256SUMS` to private storage if you need a second copy. They are excluded from Git.
 

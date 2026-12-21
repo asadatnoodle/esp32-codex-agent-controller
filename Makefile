@@ -16,3 +16,20 @@ ports:
 
 check-backup:
 	cd backups/2026-12-21 && shasum -a 256 -c SHA256SUMS
+
+.PHONY: bridge test device-check update
+bridge:
+	.venv/bin/python scripts/bridge.py
+
+test: build
+	$(CXX) -std=c++11 -Wall -Wextra tests/dial.cpp -o .tools/test-dial
+	.tools/test-dial
+	.venv/bin/python -m unittest discover -s tests
+
+device-check:
+	@test -n "$(PORT)" || (echo 'Set PORT to the dial serial port'; exit 1)
+	.venv/bin/python scripts/device_check.py "$(PORT)"
+
+update: test
+	@test -n "$(PORT)" || (echo 'Set PORT to the dial serial port'; exit 1)
+	.venv/bin/python scripts/update.py "$(PORT)"
