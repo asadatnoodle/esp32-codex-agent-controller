@@ -1,6 +1,6 @@
 # Agent Controller for Mac
 
-[Download 0.2.0 for Apple silicon](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.2.0/Agent-Controller-arm64.dmg) · [Release notes and checksum](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.2.0) · [Build from source](#build-from-source)
+[Download 0.3.0 for Apple silicon](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.3.0/Agent-Controller-arm64.dmg) · [Release notes and checksum](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.3.0) · [Build from source](#build-from-source)
 
 Requires **macOS 26 or later**, Codex Desktop and a compatible Waveshare board. The disk image includes the app, USB service and firmware. You don’t need to install Python or PlatformIO to use it. The [earlier beta for macOS 14](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.1.0-beta.1) uses the previous interface.
 
@@ -9,7 +9,7 @@ Requires **macOS 26 or later**, Codex Desktop and a compatible Waveshare board. 
 > [!IMPORTANT]
 > The app is ad-hoc signed. Apple has not notarized it and Gatekeeper may prevent it from opening. The checksum verifies that your copy matches the release file. It does not establish the publisher’s identity.
 
-Download the DMG and its [SHA-256 file](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.2.0/Agent-Controller-arm64.dmg.sha256) into Downloads, then run the following in Terminal.
+Download the DMG and its [SHA-256 file](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.3.0/Agent-Controller-arm64.dmg.sha256) into Downloads, then run the following in Terminal.
 
 ```sh
 cd ~/Downloads
@@ -63,7 +63,9 @@ Use only the **Waveshare ESP32-S3-Touch-LCD-1.28** with 16 MB flash and matching
 
 ## Update an existing dial
 
-Quit the old app before replacing it in Applications. Launch the new version. If already paired, open **Settings → Disconnect dial**. Choose **Check firmware → Update firmware** and keep the board connected until verification finishes. Reconnect to Codex to sync the selected color.
+Version 0.3.0 includes [motion and touch reactions](../../README.md#how-the-dial-reacts). Replacing the Mac app alone leaves the firmware on the board unchanged. Skip the update if your dial already has these reactions.
+
+Quit the old app before replacing it in Applications. Launch the new version. If already paired, open **Settings → Disconnect dial**. Choose **Check firmware → Update firmware** and keep the board connected until verification finishes. Reconnect to Codex to sync the selected color. To try the update, leave the dial still for about 17 seconds, then lift it or tap once. Stroke the face back and forth without lifting your finger to see the hearts.
 
 **Switch to factory demo** selects the preserved demo and keeps the second application. A complete flash restore is a separate operation. If setup pauses, preserve your backup and check the board again. Avoid erasing flash or uploading another partition table.
 

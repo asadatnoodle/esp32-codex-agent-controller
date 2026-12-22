@@ -2,11 +2,15 @@
 #include <Wire.h>
 #include <esp_ota_ops.h>
 #include "display.h"
+#include "qmi8658.h"
 
 using namespace dial;
 namespace {
 constexpr int backlight=2, touchReset=13, irq=5, touchAddr=0x15;
 Display ui;
+Qmi8658 imu;
+Stroke stroke;
+bool wakeTap=false;
 Dial &d=ui.d;
 volatile bool interrupted=false;
 bool pressing=false, ready=false, cancelled=false, held=false;
@@ -57,9 +61,11 @@ void gesture(int x,int y,int dx,int dy,bool physical){
 }
 void release(){
   pressing=false;
+  stroke.tracking=false;
+  ui.body.rubbing=false;
   lastRelease=millis();
   Serial.printf("TOUCH %d %d %d %d\n",startX,startY,lastX-startX,lastY-startY);
-  if(held){refresh();return;}
+  if(held || (wakeTap && !cancelled)){ui.pressed=Dial::None;refresh();return;}
   gesture(startX,startY,lastX-startX,lastY-startY,true);
 }
 void pollTouch(){
@@ -69,7 +75,7 @@ void pollTouch(){
   uint8_t r[6];
   if(!readTouch(1,r,6)) {
     if(pressing && now-lastContact>160){
-      pressing=false;ui.pressed=Dial::None;ui.draw();
+      pressing=false;stroke.tracking=false;ui.body.rubbing=false;ui.pressed=Dial::None;ui.draw();
     }
     return;
   }
@@ -82,6 +88,12 @@ void pollTouch(){
     lastX=x;lastY=y;
     if(!pressing){
       startX=x;startY=y;pressing=true;cancelled=false;held=false;pressAt=now;
+      wakeTap=d.page==Face && ui.body.sleepy(now);
+      if(d.page==Face && !ui.ring.preview){
+        if(wakeTap)ui.body.react(Reactions::Wake,now);
+        else ui.body.alert(now);
+        stroke.begin(x,y);
+      }
       ui.pressed=d.target(x,y);
       if(!up && ui.pressed!=Dial::None)ui.draw();
     } else if(!cancelled && (d.target(x,y)!=ui.pressed ||
@@ -89,8 +101,17 @@ void pollTouch(){
       cancelled=true;
       if(!up && ui.pressed!=Dial::None){ui.pressed=Dial::None;ui.draw();}
     }
+    if(stroke.tracking && d.page==Face && !held){
+      if(stroke.move(x,y,now-pressAt)){
+        held=cancelled=true;ui.pressed=Dial::None;
+        ui.body.react(Reactions::Love,now);
+      }else{
+        ui.body.rubbing=stroke.tracking && stroke.turns>0;
+        ui.body.petX=x;
+      }
+    }
   }
-  if(pressing && !held && !cancelled && d.page==Face && !d.waiting &&
+  if(pressing && !wakeTap && !held && !cancelled && d.page==Face && !d.waiting &&
      ui.pressed==Dial::Main && now-pressAt>=1000){
     held=true;ui.pressed=Dial::None;
     ui.previewRing();refresh();
@@ -100,12 +121,18 @@ void pollTouch(){
 }
 void offline(){
   expected=-1;pending.clear();d.disconnect();ui.feedback="";pendingKey=0;ui.ring=AttentionRing{};
+  stroke.tracking=false;ui.body.alert(millis());
   if(pressing)cancelled=true;
   ui.draw();
 }
 void serialCommand(const String &s){
   int x,y,dx,dy;
   if(s=="STATUS")status();
+  else if(s=="SENSE"){
+    Serial.printf("IMU addr=%02x samples=%lu ready=%d g=%.3f,%.3f,%.3f dps=%.1f,%.1f,%.1f mood=%d sleeping=%d\n",
+      imu.addr,imu.samples,ui.body.ready,imu.accel.x,imu.accel.y,imu.accel.z,
+      imu.gyro.x,imu.gyro.y,imu.gyro.z,ui.body.mood,ui.body.sleepy(millis()));
+  }
   else if(s.startsWith("BASE ")){
     if(s.length()!=6 || s[5]<'0' || unsigned(s[5]-'0')>=faceCount){Serial.println("ERROR");return;}
     ui.baseIndex=s[5]-'0';
@@ -141,7 +168,15 @@ void serialCommand(const String &s){
       cancelled=true;ui.pressed=Dial::None;
     }
     int previous=d.selected;
+    bool notify=!d.connected || (pending.phase!=d.data.phase &&
+       (pending.phase==eyes::Concerned || pending.phase==eyes::Happy || pending.phase==eyes::Review));
+    for(int i=0;i<pending.count && !notify;++i)
+      if(pending.rows[i].needs() && d.rank(pending.rows[i].key)<0)notify=true;
     d.install(pending);expected=-1;pending.clear();heartbeat=millis();
+    if(notify){
+      ui.body.alert(heartbeat);
+      if(pressing && stroke.tracking){stroke.tracking=false;cancelled=true;}
+    }
     if(previous!=d.selected)ui.feedback="";
     ui.draw();
     Serial.printf("SYNC %d %d %d %d\n",d.data.phase,d.data.active,d.data.waiting,d.data.count);
@@ -171,6 +206,7 @@ void setup(){
   digitalWrite(touchReset,HIGH);delay(100);
   uint8_t id;
   if(readTouch(0xa7,&id,1))chip=id;
+  imu.begin();
   attachInterrupt(digitalPinToInterrupt(irq),touched,FALLING);
   ready=ui.begin();
   if(ready)refresh();else Serial.println("DIAL ERROR framebuffer");
@@ -179,6 +215,10 @@ void setup(){
 void loop(){
   if(!ready){delay(100);return;}
   pollTouch();
+  uint32_t sampleTime=millis();
+  if(imu.poll(sampleTime)){
+    ui.body.sample(sampleTime,imu.accel,imu.gyro,pressing || d.page!=Face);
+  }else if(!imu.addr)ui.body.ready=false;
   while(Serial.available()){
     char c=Serial.read();
     if(c=='\n'){if(!overflow)serialCommand(line);else Serial.println("ERROR");line="";overflow=false;}

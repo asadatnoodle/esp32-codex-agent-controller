@@ -3,6 +3,9 @@
 #include "dial.h"
 #include "ring.h"
 #include "glyphs.h"
+#ifdef ARDUINO
+#include "reactions.h"
+#endif
 
 namespace dial {
 using Color = uint16_t;
@@ -229,8 +232,32 @@ struct Display {
   }
   uint32_t now=0,lastFrame=0,reactionAt=0;
   bool showingFace=false,motion=true;
+#ifdef ARDUINO
+  Reactions body;
+  void paintFace(Color base){
+    body.tick(now);
+    if(ring.preview || shown!=eyes::Welcome){
+      body.alert(now);
+      eyes::paint(fb,animator.current,animator.lid,0,base);
+      return;
+    }
+    // When there is no live status, breathe a faint neutral rim so the
+    // sleeping dial doesn't look powered off. Leave real status colors alone.
+    if(!ring.brightness && animator.phase==eyes::Welcome && body.sleepy(now)){
+      AttentionRing quiet;
+      quiet.color=0xe4e4e4;
+      quiet.core=body.sleepAmount(now)*(.2f+.065f*sinf((now%4700)*.001337f));
+      quiet.brightness=int(150*quiet.core);
+      quiet.paint(fb,base);
+    }
+    body.paint(fb,now,animator,base);
+  }
+#endif
   eyes::Phase shown=eyes::Welcome;
   void updateEyes(){
+#ifdef ARDUINO
+    if(!showingFace)body.alert(now);
+#endif
     if(!showingFace || d.reaction!=shown){
       reactionAt=now;shown=d.reaction;
     }
@@ -247,6 +274,9 @@ struct Display {
     if(d.page==Face && now-lastFrame>=34)draw();
   }
   void draw(){
+#ifdef ARDUINO
+    now=millis();
+#endif
     Color base=d.page==Face?rgb(faceColors[baseIndex]):bg;
     fb.fillSprite(base);
     if(d.page!=Face){showingFace=false;ring=AttentionRing{};}
@@ -254,7 +284,11 @@ struct Display {
       case Face:
         updateEyes();
         ring.paint(fb,base);
+#ifdef ARDUINO
+        paintFace(base);
+#else
         eyes::paint(fb,animator.current,animator.lid,0,base);
+#endif
         break;
       case Request:case Options:attention();break;
       case Receipt:receipt();break;

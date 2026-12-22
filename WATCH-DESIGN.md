@@ -6,7 +6,7 @@
 
 The face has two white eyes on a dark circle. Black is the default. A change in gaze, tilt or eyelid height gives the agent its expression. A thin ring follows the circumference, leaving the space between and above the eyes clear. The project name, request count and action labels appear after a tap.
 
-The duration of the light matters. A request keeps pulsing because someone still needs to act. A completed job gets one glow and a smile, then the face settles. At idle, the unlit rim leaves only the occasional blink.
+The duration of the light matters. A request keeps pulsing because someone still needs to act. A completed job gets one glow and a smile, then the face settles. While awake and idle, the unlit rim leaves only the occasional blink. A sleeping dial uses a faint neutral glow when there is no live status.
 
 ## Seven reactions
 
@@ -48,6 +48,20 @@ Tap the eyes to open the first waiting request or, when the queue is empty, the 
 On the dial, hold the eyes for one second with an empty queue to compare the three brightness levels. Tap to stop early. A real request interrupts the preview. The preview never creates a chat or sends a Mac action.
 
 The [offline simulator](simulator/watch.html) uses the firmware’s C++ layout, glyphs and hit testing with sample chats. It has no USB access. The physical dial has a round 240 × 240 display and no Digital Crown, so touch handles navigation and decisions.
+
+## Physical reactions on the dial
+
+The ESP32 adds a brief expression on top of the current chat state. Only the eyes change. A blue rim still means work is in progress, even when the eyes turn red after a shake. The Mac app and notch continue showing the chat state. The [0.3.0 Mac installer](docs/mac/README.md#update-an-existing-dial) bundles this firmware. [Watch all four motion and touch GIFs](README.md#how-the-dial-reacts).
+
+| On the home screen | What to expect |
+| --- | --- |
+| Leave the dial still for 15 seconds | The eyelids droop, then the eyes fade away over about two seconds. A live ring keeps its color. At idle, a faint neutral rim breathes. |
+| Lift it or tap once while asleep | The eyes widen and blink. A wake tap stays on the face. Tap again to open the queue or agent list. A new request also wakes the face. |
+| Tilt it and set it back down | The gaze counterbalances the tilt, then compresses briefly as the dial settles flat or returns to its resting angle. |
+| Shake it from side to side | A few alternating movements make the eyes wobble. Continued shaking turns them red for about two seconds. Keep slack in the USB cable. |
+| Stroke left, right, then left without lifting | The eyes lean into the touch, then two pink hearts beat twice. Either starting direction works. A single swipe keeps its navigation action. |
+
+The [motion sensor driver](src/qmi8658.h) shares the touch controller’s I²C bus. The [reaction logic](src/reactions.h) processes samples on the dial. Visual sleep keeps the display and sensors running. Motion and petting cannot approve, deny or open a chat.
 
 ## Face color
 

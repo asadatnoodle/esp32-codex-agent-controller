@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.2.0/Agent-Controller-arm64.dmg">Download for Mac</a></strong> ·
+  <strong><a href="https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.3.0/Agent-Controller-arm64.dmg">Download for Mac</a></strong> ·
+  <a href="#how-the-dial-reacts">New reactions</a> ·
   <a href="docs/mac/README.md">Setup guide</a> ·
   <a href="#try-it-without-hardware">Simulator</a> ·
   <a href="WATCH-DESIGN.md">Design guide</a> ·
@@ -21,6 +22,22 @@
 <p align="center"><img src="docs/mac/notch.png" width="738" alt="Expanded MacBook notch showing four Codex chats and a checkout task waiting for permission"></p>
 
 One chat is running tests. Another needs a decision. The eyes turn toward you and the ring pulses amber. **Click the notch** to see which chat is waiting, or **tap the dial** to read the request. Choose **Open on Mac** to pick up that chat in Codex.
+
+## How the dial reacts
+
+Leave the dial on your desk and the eyes drift shut. Pick it up and they blink awake. The ring keeps showing what Codex is doing, even when the eyes are asleep.
+
+| Sleep and wake | Tilt and set down |
+| :---: | :---: |
+| <img src="docs/reactions/sleep-wake.gif" width="350" alt="The eyes fade, the blue work ring stays lit and lifting the dial wakes the eyes"> | <img src="docs/reactions/tilt-land.gif" width="350" alt="The eyes lean against a sideways tilt and compress briefly on landing"> |
+| After 15 seconds of stillness, the eyes start to close. Lift the dial or tap once to wake it. | Tilt the dial slowly. The eyes lean to balance, then bounce as the dial settles. |
+| **Shake** | **Pet** |
+| <img src="docs/reactions/shake.gif" width="350" alt="The eyes wobble after a short shake and turn red after repeated shaking while the blue ring stays lit"> | <img src="docs/reactions/pet.gif" width="350" alt="A touch moves back and forth across the face and two pink hearts beat inside a lilac ring"> |
+| Move it gently from side to side. The eyes get dizzy, then turn grumpy if you keep going. | Stroke left, right, then left in one continuous touch. The eyes soften and turn into two beating hearts. |
+
+*Simulations use the firmware’s eye and ring renderer. The sleep loop skips most of the initial wait. Blue means working and lilac means thinking.*
+
+These reactions happen on the dial. The notch and Mac app keep showing the underlying chat state. A new request wakes the eyes and turns the ring amber. [See the gesture details](WATCH-DESIGN.md#physical-reactions-on-the-dial).
 
 ## The Mac app and the dial
 
@@ -42,15 +59,15 @@ One chat is running tests. Another needs a decision. The eyes turn toward you an
 You’ll need an Apple silicon Mac running **macOS 26 or later**, Codex Desktop, a **Waveshare ESP32-S3-Touch-LCD-1.28** with 16 MB flash and a USB data cable.
 
 > [!IMPORTANT]
-> [Agent Controller 0.2.0](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.2.0) is ad-hoc signed and hasn’t been notarized by Apple. Gatekeeper may block it. [Verify the download or build from source](docs/mac/README.md#verify-the-download).
+> [Agent Controller 0.3.0](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.3.0) is ad-hoc signed and hasn’t been notarized by Apple. Gatekeeper may block it. [Verify the download or build from source](docs/mac/README.md#verify-the-download).
 
 1. Open the DMG, drag **Agent Controller** to Applications and launch it. Start Codex Desktop and plug in one board.
-2. If the dial shows eyes, choose **Connect existing dial**. For a new board, choose **Check firmware** and follow the [first install and backup guide](docs/mac/README.md#first-install). [Update an older dial](docs/mac/README.md#update-an-existing-dial) to sync face colors.
+2. For a new board, choose **Check firmware** and follow the [first install and backup guide](docs/mac/README.md#first-install). For an older dial, [update the firmware](docs/mac/README.md#update-an-existing-dial) to enable motion and petting. If the latest firmware is already installed, choose **Connect existing dial**.
 3. Select **All projects** or choose a folder, then click **Connect to Codex**. Click the eyes beside the camera or tap the round screen to explore your chats.
 
 ## The agent’s design language
 
-The entire circle is the face. The Mac and ESP32 share the same animation code. A dark rim means idle, lilac means thinking and blue means working. Amber asks for your attention. A coral double pulse signals an error, a green smile marks a finished turn and silver marks an interruption.
+The entire circle is the face. The Mac and ESP32 share seven Codex expressions. An awake, idle face has a dark rim. On the sleeping dial, a faint neutral glow indicates idle. Lilac means thinking and blue means working. Amber asks for your attention. A coral double pulse signals an error, a green smile marks a finished turn and silver marks an interruption.
 
 ![Simulation of the seven expressions and rings on the dial](docs/reactions/tour.gif)
 
@@ -74,6 +91,7 @@ This offline simulator uses sample chats and the firmware's C++ renderer and tou
 
 | Gesture | What happens |
 | --- | --- |
+| Tap the sleeping dial | Wake the eyes and stay on the face. |
 | Tap the eyes | Open the first waiting request. With an empty queue, see all active agents. |
 | Swipe up from home | Browse all agents, even when someone is waiting. Tap the header to filter by project, Needs you or Recent. |
 | Tap the request counter or swipe vertically | Move between waiting chats. A new arrival leaves the current chat in place. |

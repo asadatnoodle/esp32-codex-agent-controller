@@ -1,5 +1,6 @@
 #include "../src/dial.h"
 #include "../src/ring.h"
+#include "../src/reactions.h"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -143,7 +144,77 @@ static void checkPalette(){
   r.advance(400,0,true,eyes::Concerned);
   assert(r.phase==eyes::Concerned);
 }
+static void checkReactions(){
+  Stroke stroke;
+  stroke.begin(70,120);
+  assert(!stroke.move(160,124,320)); // Ordinary swipe
+  assert(!stroke.move(154,125,370) && !stroke.move(159,126,410));
+  assert(!stroke.move(74,130,680) && stroke.move(150,115,950));
+  assert(!stroke.move(74,117,1200)); // One reaction per contact
+  stroke.begin(90,65);
+  assert(!stroke.move(130,130,100) && !stroke.tracking);
+  stroke.begin(90,65);
+  assert(!stroke.move(130,66,2700) && !stroke.tracking);
+
+  Reactions body;
+  eyes::Animator a;
+  Axes flat={0,0,1},still={0,0,0};
+  for(uint32_t t=0;t<=17000;t+=10)
+    body.sample(t,flat,{.4f,-.6f,.7f},false);
+  assert(body.sleepy(17000) && body.pose(17000,a).alpha==0);
+  for(uint32_t t=17010;t<=17100;t+=10)
+    body.sample(t,{.12f,0,1.15f},{0,41,0},false);
+  assert(!body.sleepy(17100) && body.mood==Reactions::Wake);
+  for(uint32_t t=17110;t<19110;t+=10){
+    body.tick(t);body.sample(t,{.65f,0,.76f},still,false);
+  }
+  assert(body.lean<-10 && body.mood==Reactions::Normal);
+  for(uint32_t t=19110;t<=19850;t+=10){
+    body.tick(t);body.sample(t,flat,still,false);
+  }
+  assert(body.mood==Reactions::Land);
+  body.alert(19850);
+  for(int i=0;i<7;++i){
+    body.sample(19950+100*i,{i%2?-.8f:.8f,0,1},still,false);
+    if(i<2)assert(body.mood==Reactions::Normal);
+    if(i==2)assert(body.mood==Reactions::Dizzy);
+  }
+  assert(body.mood==Reactions::Grumpy && body.pose(20800,a).anger==1);
+  body.tick(22900);assert(body.mood==Reactions::Normal);
+  body.react(Reactions::Love,23000);
+  assert(body.pose(23400,a).heart==1);
+  for(int i=0;i<8;++i)body.sample(23100+100*i,{i%2?-.8f:.8f,0,1},still,true);
+  assert(body.mood==Reactions::Love);
+  body.alert(23900);assert(body.pose(23900,a).heart==0);
+  for(int state=0;state<eyes::Count;++state){
+    a.current=eyes::poses[state];
+    for(int mood=0;mood<=Reactions::Land;++mood){
+      body.react(Reactions::Mood(mood),0);
+      for(uint32_t t=0;t<2400;t+=33){
+        EyePixels fb;
+        body.tick(t);body.paint(fb,t,a,0);
+        assert(fb.count>0);
+      }
+    }
+  }
+  body.alert(0xffffff00u);
+  assert(!body.sleepy(400) && body.sleepy(17500));
+
+  // The dial can live at an angle. Replay the cadence seen with SPI active.
+  Reactions stand;
+  const Axes dock={-.785f,.159f,-.495f};
+  bool landed=false;
+  for(uint32_t t=0;t<7400;t+=44){
+    stand.tick(t);
+    stand.sample(t,t<2000 || t>=5300?dock:Axes{0,-.82f,-.45f},{.6f,2.1f,0},false);
+    if(t<2000)assert(fabsf(stand.lean)<.01f);
+    if(t>2300 && t<2700)assert(stand.mood==Reactions::Wake);
+    if(t>5300 && stand.mood==Reactions::Land)landed=true;
+  }
+  assert(landed);
+}
 int main(){
+  checkReactions();
   checkPalette();
   checkRing();
   checkEyes();
