@@ -21,8 +21,8 @@ struct Setup: View {
             }.frame(height:50).padding(.horizontal,15)
             if app.streaming { dashboard } else { setup }
         }
-        .frame(width:472,height:610)
-        .glassEffect(.regular.tint(.black.opacity(0.06)),in:.rect(cornerRadius:27))
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .glassEffect(.regular.tint(.black.opacity(0.06)),in:.rect)
         .preferredColorScheme(.dark)
         .alert("Couldn’t open this chat",isPresented:$app.openError){
             Button("OK") {}

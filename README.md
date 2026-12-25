@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.3.0/Agent-Controller-arm64.dmg">Download for Mac</a></strong> ·
+  <strong><a href="https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/download/v0.3.1/Agent-Controller-arm64.dmg">Download for Mac</a></strong> ·
   <a href="#how-the-dial-reacts">New reactions</a> ·
   <a href="docs/mac/README.md">Setup guide</a> ·
   <a href="#try-it-without-hardware">Simulator</a> ·
@@ -59,7 +59,7 @@ These reactions happen on the dial. The notch and Mac app keep showing the under
 You’ll need an Apple silicon Mac running **macOS 26 or later**, Codex Desktop, a **Waveshare ESP32-S3-Touch-LCD-1.28** with 16 MB flash and a USB data cable.
 
 > [!IMPORTANT]
-> [Agent Controller 0.3.0](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.3.0) is ad-hoc signed and hasn’t been notarized by Apple. Gatekeeper may block it. [Verify the download or build from source](docs/mac/README.md#verify-the-download).
+> [Agent Controller 0.3.1](https://github.com/asadatnoodle/esp32-codex-agent-controller/releases/tag/v0.3.1) is ad-hoc signed and hasn’t been notarized by Apple. Gatekeeper may block it. [Verify the download or build from source](docs/mac/README.md#verify-the-download).
 
 1. Open the DMG, drag **Agent Controller** to Applications and launch it. Start Codex Desktop and plug in one board.
 2. For a new board, choose **Check firmware** and follow the [first install and backup guide](docs/mac/README.md#first-install). For an older dial, [update the firmware](docs/mac/README.md#update-an-existing-dial) to enable motion and petting. If the latest firmware is already installed, choose **Connect existing dial**.

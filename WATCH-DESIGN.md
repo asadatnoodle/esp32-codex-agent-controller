@@ -51,7 +51,7 @@ The [offline simulator](simulator/watch.html) uses the firmware’s C++ layout, 
 
 ## Physical reactions on the dial
 
-The ESP32 adds a brief expression on top of the current chat state. Only the eyes change. A blue rim still means work is in progress, even when the eyes turn red after a shake. The Mac app and notch continue showing the chat state. The [0.3.0 Mac installer](docs/mac/README.md#update-an-existing-dial) bundles this firmware. [Watch all four motion and touch GIFs](README.md#how-the-dial-reacts).
+The ESP32 adds a brief expression on top of the current chat state. Only the eyes change. A blue rim still means work is in progress, even when the eyes turn red after a shake. The Mac app and notch continue showing the chat state. The [Mac installer](docs/mac/README.md#update-an-existing-dial) bundles this firmware. [Watch all four motion and touch GIFs](README.md#how-the-dial-reacts).
 
 | On the home screen | What to expect |
 | --- | --- |

@@ -241,7 +241,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification){
         item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName:"eyes",accessibilityDescription:"Agent Controller") ?? NSImage(systemSymbolName:"circle.circle",accessibilityDescription:"Agent Controller")
-        window = NSWindow(contentRect:NSRect(x:0,y:0,width:472,height:610),styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
+        let size = NSSize(width:472,height:610)
+        window = NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
         window.isReleasedWhenClosed=false;window.title="Agent Controller";window.delegate=self
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
@@ -249,7 +250,13 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.backgroundColor = .clear
         window.isOpaque = false
         window.appearance = NSAppearance(named:.darkAqua)
-        window.contentView=NSHostingView(rootView:Setup(app:model).ignoresSafeArea())
+        // AppKit owns the outer bounds. The custom header already spans the
+        // title bar, so the host must not add a second title-bar inset.
+        let host = NSHostingView(rootView:Setup(app:model))
+        host.safeAreaRegions = []
+        host.sizingOptions = []
+        window.contentView = host
+        window.setContentSize(size)
         window.center()
         notch = NotchPanel(model:model){ [weak self] in self?.show() }
         model.hideWindow = { [weak self] in self?.window.orderOut(nil) }
